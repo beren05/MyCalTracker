@@ -38,14 +38,23 @@ export function AppShell({ children, nav }: { children: ReactNode; nav: ReactNod
     };
   }, []);
 
+  // Keyboard closed: pin to both screen edges (top:0; bottom:0). Sizing from
+  // visualViewport.height here left a gap under the nav in the iOS home-screen
+  // app, where that height can come out shorter than the screen.
+  // Keyboard open: follow the visual viewport so the input sits on the keyboard.
+  const keyboard = vp?.keyboard ?? false;
   return (
     <div
-      data-keyboard={vp?.keyboard ? "true" : "false"}
+      data-keyboard={keyboard ? "true" : "false"}
       className="group/shell fixed inset-x-0 top-0 flex flex-col pt-[env(safe-area-inset-top)]"
-      style={{
-        height: vp ? `${vp.height}px` : "100dvh",
-        transform: vp?.offsetTop ? `translateY(${vp.offsetTop}px)` : undefined,
-      }}
+      style={
+        keyboard
+          ? {
+              height: `${vp!.height}px`,
+              transform: vp!.offsetTop ? `translateY(${vp!.offsetTop}px)` : undefined,
+            }
+          : { bottom: 0 }
+      }
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         {children}

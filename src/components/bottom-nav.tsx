@@ -1,16 +1,21 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
-import type { ComponentType } from "react";
+import Link from "next/link";
+import { useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/", label: "היום", icon: HomeIcon },
   { href: "/progress", label: "התקדמות", icon: ChartIcon },
-  { href: "/add", label: "הוספה", icon: PlusIcon, primary: true },
+  { href: "/add", label: "הוספה", icon: PlusIcon },
   { href: "/coach", label: "מאמן", icon: ChatIcon },
   { href: "/settings", label: "הגדרות", icon: GearIcon },
 ];
+
+function activeIndex(pathname: string | null) {
+  if (pathname == null) return -1;
+  return ITEMS.findIndex(({ href }) => (href === "/" ? pathname === "/" : pathname.startsWith(href)));
+}
 
 /** Reads the URL, so it must render inside <Suspense>; see `BottomNavShell`. */
 export function BottomNav() {
@@ -23,30 +28,55 @@ export function BottomNavShell() {
 }
 
 function NavBar({ pathname }: { pathname: string | null }) {
+  // The bubble jumps to a tapped tab at once, before the next page has loaded;
+  // once the URL changes it follows the real route again.
+  const [tapped, setTapped] = useState<{ index: number; from: string | null } | null>(null);
+  const current = activeIndex(pathname);
+  const active = tapped && tapped.from === pathname ? tapped.index : current;
+
   return (
     // Static flex child of the app shell (not position:fixed) and a solid
     // background (no backdrop-blur, which repaints/jitters on iOS while scrolling).
-    <nav className="relative z-20 shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto flex max-w-md items-end justify-around px-2">
-        {ITEMS.map(({ href, label, icon: Icon, primary }) => {
-          const active =
-            pathname != null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
+    <nav
+      aria-label="ניווט ראשי"
+      className="relative z-20 shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+    >
+      <ul className="relative mx-auto flex max-w-md px-2">
+        {/* Sliding bubble behind the active tab's icon. One slot = 1/5 of the row;
+            in RTL slot 0 is on the right, so later slots move it left. */}
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute top-1.5 start-2 flex h-8 justify-center transition-[translate,opacity] duration-300 ease-[var(--ease-out)] motion-reduce:transition-none ${
+            active < 0 ? "opacity-0" : "opacity-100"
+          }`}
+          style={
+            {
+              width: "calc((100% - 1rem) / 5)",
+              translate: `calc(${Math.max(active, 0)} * -100%) 0`,
+            } as CSSProperties
+          }
+        >
+          <span className="h-8 w-14 rounded-full bg-accent" />
+        </span>
+
+        {ITEMS.map(({ href, label, icon: Icon }, i) => {
+          const isActive = i === active;
           return (
             <li key={href} className="flex-1">
               <Link
                 href={href}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-12 flex-col items-center gap-0.5 py-2 text-[11px] ${
-                  active ? "font-semibold text-foreground" : "text-muted"
-                }`}
+                aria-current={i === current ? "page" : undefined}
+                onClick={() => setTapped({ index: i, from: pathname })}
+                className="relative flex min-h-14 flex-col items-center gap-1 pt-1.5 pb-1.5 text-[11px]"
               >
-                <NavItem icon={Icon} label={label} primary={primary} />
-                {!primary && (
-                  <span
-                    aria-hidden
-                    className={`h-1 w-1 rounded-full bg-foreground transition-[transform,opacity] duration-300 ${active ? "scale-100 opacity-100" : "scale-0 opacity-0"}`}
-                  />
-                )}
+                <span
+                  className={`flex h-8 w-14 items-center justify-center transition-colors duration-200 ${
+                    isActive ? "text-accent-foreground" : "text-muted"
+                  }`}
+                >
+                  <Icon />
+                </span>
+                <span className={isActive ? "font-semibold text-foreground" : "text-muted"}>{label}</span>
               </Link>
             </li>
           );
@@ -56,38 +86,9 @@ function NavBar({ pathname }: { pathname: string | null }) {
   );
 }
 
-/** Lights up the tapped tab immediately, before the next page has loaded. */
-function NavItem({
-  icon: Icon,
-  label,
-  primary,
-}: {
-  icon: ComponentType;
-  label: string;
-  primary?: boolean;
-}) {
-  const { pending } = useLinkStatus();
-  return (
-    <>
-      {primary ? (
-        <span
-          className={`-mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg transition-transform ${pending ? "scale-90" : ""}`}
-        >
-          <Icon />
-        </span>
-      ) : (
-        <span className={`transition-transform duration-200 ${pending ? "scale-90 text-foreground" : ""}`}>
-          <Icon />
-        </span>
-      )}
-      <span className={pending ? "text-foreground" : undefined}>{label}</span>
-    </>
-  );
-}
-
 const iconProps = {
-  width: 24,
-  height: 24,
+  width: 22,
+  height: 22,
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
