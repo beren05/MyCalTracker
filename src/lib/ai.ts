@@ -3,7 +3,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 
+/** Photo/text → nutrition: portion estimates benefit from the most capable model. */
 export const MODEL = "claude-opus-5-5";
+
+/** Coach chat: Sonnet costs half as much per token and is plenty for conversation. */
+export const COACH_MODEL = "claude-sonnet-5-5";
 
 /**
  * On a safety-classifier refusal, the API re-runs the request on a fallback

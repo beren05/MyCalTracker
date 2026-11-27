@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
-import { anthropic, FALLBACK_OPTIONS, MODEL } from "@/lib/ai";
+import { anthropic, COACH_MODEL, FALLBACK_OPTIONS } from "@/lib/ai";
 import { getCoachMessages, getEntries, getHistory, getWorkouts, loadDay } from "@/lib/data";
 import { addDays, ageFrom } from "@/lib/dates";
 import { MEAL_LABELS, round, suggestGoals } from "@/lib/nutrition";
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
 
   const stream = anthropic().beta.messages.stream({
     ...FALLBACK_OPTIONS,
-    model: MODEL,
+    model: COACH_MODEL,
     max_tokens: 64000,
     output_config: { effort: "low" },
     system: [
