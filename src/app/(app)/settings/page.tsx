@@ -42,7 +42,7 @@ async function Settings() {
         <HealthSetup url={healthUrl} token={profile.ingest_token} />
         <form action={regenerateIngestToken}>
           <ConfirmButton
-            message="הטוקן הנוכחי יפסיק לעבוד ויהיה צריך לעדכן את קיצור הדרך. להמשיך?"
+            message="הטוקן הנוכחי יפסיק לעבוד. אחר כך מחקו את mycal-token.txt מתיקיית Shortcuts ב-iCloud Drive, וקיצור הדרך יבקש את הטוקן החדש. להמשיך?"
             className="min-h-11 text-sm text-muted underline"
           >
             יצירת טוקן חדש (מבטל את הקודם)

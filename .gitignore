@@ -42,3 +42,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Exported iOS shortcuts can contain a personal health token.
+*.shortcut
+# ...except the published, token-free one (checked before publishing).
+!public/MyCal.shortcut
