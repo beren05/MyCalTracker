@@ -17,9 +17,9 @@ export function HevySyncButton() {
         type="button"
         disabled={pending}
         onClick={() => start(async () => setResult(await syncHevy()))}
-        className="text-sm text-accent disabled:opacity-60"
+        className="min-h-11 text-sm font-medium underline underline-offset-2 disabled:opacity-60"
       >
-        {pending ? "מסנכרן..." : "סנכרון Hevy"}
+        {pending ? "מסנכרן…" : "סנכרון Hevy"}
       </button>
     </div>
   );

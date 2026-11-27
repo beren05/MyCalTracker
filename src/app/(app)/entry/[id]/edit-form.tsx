@@ -55,10 +55,10 @@ export function EditEntryForm({ entry, backHref }: { entry: FoodEntry; backHref:
       <FormStatus state={state} />
 
       <button disabled={pending} className={buttonClass}>
-        {pending ? "שומר..." : "שמירה"}
+        {pending ? "שומר…" : "שמירה"}
       </button>
       <div className="flex items-center justify-between">
-        <Link href={backHref} className="py-2 text-sm text-muted">
+        <Link href={backHref} className="flex min-h-11 items-center px-1 text-sm text-muted">
           ביטול
         </Link>
         <button
@@ -72,9 +72,9 @@ export function EditEntryForm({ entry, backHref }: { entry: FoodEntry; backHref:
               });
             }
           }}
-          className="py-2 text-sm text-danger"
+          className="min-h-11 px-1 text-sm text-danger"
         >
-          {deleting ? "מוחק..." : "מחיקה"}
+          {deleting ? "מוחק…" : "מחיקה"}
         </button>
       </div>
     </form>

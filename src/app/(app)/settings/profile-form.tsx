@@ -97,7 +97,7 @@ export function ProfileForm({ profile, today }: { profile: Profile; today: strin
 
       <div className="mt-2 flex items-center justify-between">
         <h2 className="font-semibold">יעדים יומיים</h2>
-        <button type="button" onClick={suggest} className="text-sm text-accent">
+        <button type="button" onClick={suggest} className="-my-2 min-h-11 text-sm font-medium underline underline-offset-2">
           חישוב אוטומטי
         </button>
       </div>
@@ -122,7 +122,7 @@ export function ProfileForm({ profile, today }: { profile: Profile; today: strin
 
       <FormStatus state={state} />
       <button disabled={pending} className={buttonClass}>
-        {pending ? "שומר..." : "שמירה"}
+        {pending ? "שומר…" : "שמירה"}
       </button>
     </form>
   );

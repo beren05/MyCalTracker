@@ -39,8 +39,8 @@ export function ManualTab({ save, saving }: { save: SaveFn; saving: boolean }) {
         />
       </Field>
       <NutrientFields value={values} onChange={setValues} />
-      <button disabled={saving || !name.trim()} className={buttonClass}>
-        {saving ? "שומר..." : "הוספה ליומן"}
+      <button disabled={saving || !name.trim()} className={`${buttonClass} rounded-full`}>
+        {saving ? "שומר…" : "הוספה ליומן"}
       </button>
     </form>
   );

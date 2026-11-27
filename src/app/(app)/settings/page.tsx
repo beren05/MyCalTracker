@@ -5,6 +5,7 @@ import { getProfile, getUserEmail } from "@/lib/data";
 import { todayIn } from "@/lib/dates";
 import { signOut } from "@/app/login/actions";
 import { regenerateIngestToken } from "@/app/actions";
+import { ConfirmButton } from "@/components/confirm-button";
 import { ProfileForm } from "./profile-form";
 import { HealthSetup, HevyForm } from "./integrations";
 
@@ -40,7 +41,12 @@ async function Settings() {
         <h2 className="font-semibold">Apple Health</h2>
         <HealthSetup url={healthUrl} token={profile.ingest_token} />
         <form action={regenerateIngestToken}>
-          <button className="text-sm text-muted underline">יצירת טוקן חדש (מבטל את הקודם)</button>
+          <ConfirmButton
+            message="הטוקן הנוכחי יפסיק לעבוד ויהיה צריך לעדכן את קיצור הדרך. להמשיך?"
+            className="min-h-11 text-sm text-muted underline"
+          >
+            יצירת טוקן חדש (מבטל את הקודם)
+          </ConfirmButton>
         </form>
       </Card>
 
@@ -52,7 +58,7 @@ async function Settings() {
           </p>
         </div>
         <form action={signOut}>
-          <button className="h-10 rounded-xl border border-border px-4 text-sm text-danger">התנתקות</button>
+          <button className="h-11 rounded-xl border border-border px-4 text-sm text-danger">התנתקות</button>
         </form>
       </Card>
     </>

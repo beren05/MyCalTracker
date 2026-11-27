@@ -9,7 +9,16 @@ import { round } from "@/lib/nutrition";
 import type { FoodSearchResult } from "@/lib/types";
 import type { SaveFn } from "./add-food";
 
-export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
+export function SearchTab({
+  save,
+  saving,
+  barcode = false,
+}: {
+  save: SaveFn;
+  saving: boolean;
+  /** Barcode mode: digits keyboard. Same search either way (barcodes are matched by number). */
+  barcode?: boolean;
+}) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<FoodSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -65,7 +74,7 @@ export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
     ];
     return (
       <div className="rise flex flex-col gap-3">
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-3xl border border-border bg-background p-4">
           <p className="font-semibold">{selected.name}</p>
           {selected.brand && <p className="text-sm text-muted">{selected.brand}</p>}
           <p className="mt-1 text-xs text-muted">
@@ -81,6 +90,7 @@ export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
           <input
             id="grams"
             inputMode="decimal"
+            enterKeyHint="done"
             value={grams}
             onChange={(e) => setGrams(e.target.value)}
             className={`${inputClass} w-28 text-center tabular-nums`}
@@ -89,17 +99,17 @@ export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
             <button
               type="button"
               onClick={() => setGrams(String(selected.servingGrams))}
-              className="text-sm text-accent"
+              className="min-h-11 text-sm font-medium underline underline-offset-2"
             >
               מנה ({selected.servingGrams} ג׳)
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-5 gap-1 rounded-xl bg-surface p-3 text-center text-sm">
+        <div className="grid grid-cols-5 gap-1 rounded-2xl bg-surface-2 p-3 text-center text-sm">
           {cells.map(([label, v]) => (
             <div key={label}>
-              <p className="font-semibold tabular-nums">{v}</p>
+              <p className="font-num font-semibold tabular-nums">{v}</p>
               <p className="text-xs text-muted">{label}</p>
             </div>
           ))}
@@ -120,11 +130,11 @@ export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
               },
             ])
           }
-          className={buttonClass}
+          className={`${buttonClass} rounded-full`}
         >
-          {saving ? "שומר..." : "הוספה ליומן"}
+          {saving ? "שומר…" : "הוספה ליומן"}
         </button>
-        <button type="button" onClick={() => setSelected(null)} className="text-sm text-muted">
+        <button type="button" onClick={() => setSelected(null)} className="min-h-11 text-sm text-muted">
           חזרה לתוצאות
         </button>
       </div>
@@ -140,14 +150,18 @@ export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
     <div className="flex flex-col gap-3">
       <input
         type="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        aria-label={barcode ? "מספר ברקוד" : "חיפוש מוצר"}
+        inputMode={barcode ? "numeric" : "search"}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="שם מוצר, מותג או ברקוד"
+        placeholder={barcode ? "המספר שמתחת לברקוד…" : "שם מוצר או מותג…"}
         className={inputClass}
       />
       <p className="text-xs text-muted">
         מקורות: Open Food Facts (כולל מוצרים ישראליים) ו-USDA (חיפוש באנגלית). לאוכל ביתי או ממסעדה
-        עדיף &quot;צילום / תיאור&quot;.
+        עדיף לתאר או לצלם במסך הקודם.
       </p>
       {isLoading && (
         <div className="flex flex-col gap-2">
@@ -161,7 +175,7 @@ export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
         <p className="text-center text-sm text-muted">לא נמצאו תוצאות</p>
       )}
       {showResults && shown.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-surface">
+        <ul className="flex flex-col divide-y divide-border rounded-3xl border border-border bg-background">
           {shown.map((r, i) => (
             <li key={r.id} className="rise" style={{ "--i": Math.min(i, 10) } as CSSProperties}>
               <button
@@ -170,7 +184,7 @@ export function SearchTab({ save, saving }: { save: SaveFn; saving: boolean }) {
                   setSelected(r);
                   setGrams(String(r.servingGrams ?? 100));
                 }}
-                className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start"
+                className="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2.5 text-start"
               >
                 <span className="min-w-0">
                   <span className="block truncate">{r.name}</span>

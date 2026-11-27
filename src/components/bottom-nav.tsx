@@ -24,7 +24,9 @@ export function BottomNavShell() {
 
 function NavBar({ pathname }: { pathname: string | null }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    // Static flex child of the app shell (not position:fixed) and a solid
+    // background (no backdrop-blur, which repaints/jitters on iOS while scrolling).
+    <nav className="relative z-20 shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex max-w-md items-end justify-around px-2">
         {ITEMS.map(({ href, label, icon: Icon, primary }) => {
           const active =
@@ -33,15 +35,16 @@ function NavBar({ pathname }: { pathname: string | null }) {
             <li key={href} className="flex-1">
               <Link
                 href={href}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${
-                  active ? "text-accent" : "text-muted"
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-12 flex-col items-center gap-0.5 py-2 text-[11px] ${
+                  active ? "font-semibold text-foreground" : "text-muted"
                 }`}
               >
                 <NavItem icon={Icon} label={label} primary={primary} />
                 {!primary && (
                   <span
                     aria-hidden
-                    className={`h-1 w-1 rounded-full bg-accent transition-all duration-300 ${active ? "scale-100 opacity-100" : "scale-0 opacity-0"}`}
+                    className={`h-1 w-1 rounded-full bg-foreground transition-[transform,opacity] duration-300 ${active ? "scale-100 opacity-100" : "scale-0 opacity-0"}`}
                   />
                 )}
               </Link>
@@ -68,16 +71,16 @@ function NavItem({
     <>
       {primary ? (
         <span
-          className={`-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg transition-transform ${pending ? "scale-90" : ""}`}
+          className={`-mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-lg transition-transform ${pending ? "scale-90" : ""}`}
         >
           <Icon />
         </span>
       ) : (
-        <span className={`transition-transform duration-200 ${pending ? "scale-90 text-accent" : ""}`}>
+        <span className={`transition-transform duration-200 ${pending ? "scale-90 text-foreground" : ""}`}>
           <Icon />
         </span>
       )}
-      <span className={pending ? "text-accent" : undefined}>{label}</span>
+      <span className={pending ? "text-foreground" : undefined}>{label}</span>
     </>
   );
 }

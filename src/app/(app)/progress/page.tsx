@@ -51,7 +51,8 @@ async function Progress({ searchParams }: Pick<PageProps<"/progress">, "searchPa
           <Link
             key={r}
             href={`/progress?range=${r}`}
-            className={`rounded-lg py-2 text-center transition-all duration-300 ${r === days ? "bg-background font-semibold shadow-sm" : "text-muted"}`}
+            aria-current={r === days ? "page" : undefined}
+            className={`flex min-h-11 items-center justify-center rounded-lg transition-[background-color,color] duration-300 ${r === days ? "bg-background font-semibold shadow-sm" : "text-muted"}`}
           >
             {r} ימים
           </Link>
@@ -76,6 +77,7 @@ async function Progress({ searchParams }: Pick<PageProps<"/progress">, "searchPa
           points={history.map((d) => ({ date: d.date, value: d.entries ? d.calories : null }))}
           goal={profile.goal_calories}
           unit={'קק"ל'}
+          color="var(--cal)"
         />
       </Card>
 
@@ -85,6 +87,7 @@ async function Progress({ searchParams }: Pick<PageProps<"/progress">, "searchPa
           points={history.map((d) => ({ date: d.date, value: d.entries ? d.protein_g : null }))}
           goal={profile.goal_protein_g}
           unit="ג׳"
+          color="var(--pro)"
         />
       </Card>
 
@@ -102,7 +105,7 @@ async function Progress({ searchParams }: Pick<PageProps<"/progress">, "searchPa
         {workouts.length === 0 && (
           <p className="text-sm text-muted">
             אין אימונים בטווח. אפשר לחבר את Hevy או את Apple Health ב
-            <Link href="/settings" className="text-accent">הגדרות</Link>.
+            <Link href="/settings" className="underline underline-offset-2">הגדרות</Link>.
           </p>
         )}
         {workouts.map((w) => (
@@ -142,7 +145,7 @@ async function Progress({ searchParams }: Pick<PageProps<"/progress">, "searchPa
             {[...history].reverse().map((d) => (
               <tr key={d.date} className="border-t border-border">
                 <td className="py-1">
-                  <Link href={`/?d=${d.date}`} className="text-accent">{formatDayShort(d.date)}</Link>
+                  <Link href={`/?d=${d.date}`} className="underline underline-offset-2">{formatDayShort(d.date)}</Link>
                 </td>
                 <td>{d.entries ? round(d.calories) : "–"}</td>
                 <td>{d.entries ? round(d.protein_g) : "–"}</td>
@@ -161,7 +164,7 @@ function Tile({ label, value, sub, i }: { label: string; value?: string; sub?: s
   return (
     <div className="rise rounded-2xl border border-border bg-surface p-3" style={{ "--i": i } as CSSProperties}>
       <p className="text-xs text-muted">{label}</p>
-      <p className="text-2xl font-bold tabular-nums">{value ?? "–"}</p>
+      <p className="font-num text-2xl font-bold tabular-nums">{value ?? "–"}</p>
       {sub && <p className="text-xs text-muted">{sub}</p>}
     </div>
   );

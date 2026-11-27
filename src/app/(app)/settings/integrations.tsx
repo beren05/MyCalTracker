@@ -13,7 +13,7 @@ export function HevyForm({ hasKey, lastSync }: { hasKey: boolean; lastSync: stri
     <div className="flex flex-col gap-3 text-sm">
       <p className="text-muted">
         דורש Hevy Pro. את המפתח מקבלים ב-
-        <a href="https://hevy.com/settings?developer" target="_blank" rel="noreferrer" className="text-accent" dir="ltr">
+        <a href="https://hevy.com/settings?developer" target="_blank" rel="noreferrer" className="underline underline-offset-2" dir="ltr">
           hevy.com/settings?developer
         </a>
         . האימונים מסונכרנים לצד השרת בלבד.
@@ -28,7 +28,7 @@ export function HevyForm({ hasKey, lastSync }: { hasKey: boolean; lastSync: stri
           dir="ltr"
         />
         <button disabled={pending} className={secondaryButtonClass}>
-          {pending ? "..." : "שמירה"}
+          {pending ? "…" : "שמירה"}
         </button>
       </form>
       <FormStatus state={state} />
@@ -41,9 +41,9 @@ export function HevyForm({ hasKey, lastSync }: { hasKey: boolean; lastSync: stri
             type="button"
             disabled={syncing}
             onClick={() => startSync(async () => setSyncResult(await syncHevy()))}
-            className="text-accent disabled:opacity-60"
+            className="min-h-11 font-medium underline underline-offset-2 disabled:opacity-60"
           >
-            {syncing ? "מסנכרן..." : "סנכרון עכשיו"}
+            {syncing ? "מסנכרן…" : "סנכרון עכשיו"}
           </button>
         </div>
       )}
@@ -68,7 +68,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="shrink-0 rounded-lg border border-border px-3 text-xs"
+          className="min-h-11 shrink-0 rounded-lg border border-border px-3 text-xs"
         >
           {copied ? "הועתק" : "העתקה"}
         </button>
@@ -99,7 +99,7 @@ export function HealthSetup({ url, token }: { url: string; token: string }) {
       <CopyRow label="Authorization header" value={`Bearer ${token}`} />
 
       <details className="rounded-xl bg-background p-3">
-        <summary className="font-medium">איך בונים את קיצור הדרך</summary>
+        <summary className="-m-3 p-3 font-medium">איך בונים את קיצור הדרך</summary>
         <ol className="mt-2 flex list-decimal flex-col gap-1.5 ps-5 text-muted">
           <li>באפליקציית קיצורים: קיצור חדש.</li>
           <li>

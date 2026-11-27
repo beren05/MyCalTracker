@@ -11,6 +11,7 @@ Personal calorie / macro tracker (single user: the owner). Web app (PWA) used ma
 - Deploy: Vercel.
 
 ## UI rules
+- Colour means data only: `cal` (amber) = calories, `pro` (blue) = protein, `ok` = goal reached, `danger` = over. Controls/chrome are neutral (`accent` is ink: black in light, white in dark). Big numbers use `font-num` (Rubik) + `tabular-nums`.
 - Hebrew UI, `dir="rtl"`, `lang="he"`. All user-facing strings in Hebrew.
 - Dark mode supported (follows system via `prefers-color-scheme`; colors come from CSS variables in `globals.css`).
 - Mobile-first: design for ~390px wide iPhone screens, respect safe-area insets.
@@ -22,7 +23,7 @@ Personal calorie / macro tracker (single user: the owner). Web app (PWA) used ma
 
 ## Features (status)
 1. Auth (Google + email) — done
-2. Photo/text logging — done: `/add` → "צילום / תיאור". Browser compresses + uploads to `food-photos/<uid>/`, `/api/analyze` sends it to Claude (`src/lib/ai.ts`, structured output), user edits items, then saves.
+2. Photo/text logging — done: `/add` is a bottom-sheet logger (describe/photo box + recent foods; search, barcode and manual entry are secondary views). Browser compresses + uploads to `food-photos/<uid>/`, `/api/analyze` sends it to Claude (`src/lib/ai.ts`, structured output), user edits items, then saves.
 3. Manual entry — done: Open Food Facts (search-a-licious API, Hebrew products) + USDA (Latin queries; `USDA_API_KEY` optional), barcode by typing digits, manual form, recent foods. Camera barcode scanning not done (no BarcodeDetector in iOS Safari).
 4. Daily dashboard + goals — done: `/` with `?d=` day navigation; goals + Mifflin-St Jeor calculator in `/settings`; `/progress` charts (calories, protein, weight) and workouts.
 5. AI coach — done: `/coach`, streamed from `/api/coach`; context = profile, goals, today's log, 14-day history, workouts. History in `coach_messages`.

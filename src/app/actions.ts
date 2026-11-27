@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -11,6 +11,14 @@ import { addDays, isIsoDate, todayIn } from "@/lib/dates";
 import { fetchHevyWorkouts, HevyError } from "@/lib/hevy";
 
 export type ActionResult = { error?: string; message?: string } | undefined;
+
+/**
+ * Pages are kept in the browser's client cache for a few minutes (see
+ * `staleTimes` in next.config.ts), so every mutation must purge it.
+ */
+function invalidate() {
+  revalidatePath("/", "layout");
+}
 
 const nonNeg = z.coerce.number().finite().min(0);
 const optNonNeg = z
@@ -44,8 +52,8 @@ async function guessToday() {
 
 /**
  * Adds one or more food entries to the given day.
- * Kept to a single database round trip: the caller navigates (or stays) itself,
- * so there is no `refresh()` here.
+ * Kept to a single database round trip; `invalidate()` makes the next visit
+ * to any page (e.g. the dashboard the caller navigates to) fetch fresh data.
  */
 export async function addEntries(
   date: string,
@@ -75,6 +83,7 @@ export async function addEntries(
     })),
   );
   if (error) return { error: error.message };
+  invalidate();
   return { message: "נשמר" };
 }
 
@@ -97,6 +106,7 @@ export async function updateEntry(
   const supabase = await createClient();
   const { error } = await supabase.from("food_entries").update(parsed.data).eq("id", id);
   if (error) return { error: error.message };
+  invalidate();
 
   const back = formData.get("back");
   redirect(typeof back === "string" && back.startsWith("/") ? back : "/");
@@ -114,8 +124,8 @@ export async function deleteEntry(id: string, back?: string) {
     const path = data.photo_path;
     after(() => supabase.storage.from("food-photos").remove([path])); // don't block the UI
   }
+  invalidate();
   if (back) redirect(back.startsWith("/") ? back : "/");
-  refresh();
 }
 
 const optInt = z
@@ -183,7 +193,7 @@ export async function saveProfile(
     );
   }
 
-  refresh();
+  invalidate();
   return { message: "נשמר" };
 }
 
@@ -209,7 +219,7 @@ export async function logWeight(
       : null,
   ]);
   if (error) return { error: error.message };
-  refresh();
+  invalidate();
   return { message: "נשמר" };
 }
 
@@ -226,7 +236,7 @@ export async function saveHevyKey(
     .eq("id", userId);
   if (error) return { error: error.message };
   if (!key) {
-    refresh();
+    invalidate();
     return { message: "החיבור ל-Hevy הוסר" };
   }
   return syncHevy();
@@ -262,7 +272,7 @@ export async function syncHevy(): Promise<ActionResult> {
       .from("profiles")
       .update({ hevy_last_sync: new Date().toISOString() })
       .eq("id", userId);
-    refresh();
+    invalidate();
     return { message: rows.length ? `סונכרנו ${rows.length} אימונים` : "אין אימונים חדשים" };
   } catch (e) {
     return { error: e instanceof HevyError ? e.message : "הסנכרון עם Hevy נכשל" };
@@ -276,12 +286,12 @@ export async function regenerateIngestToken(): Promise<void> {
     .from("profiles")
     .update({ ingest_token: crypto.randomUUID() })
     .eq("id", userId);
-  refresh();
+  invalidate();
 }
 
 export async function clearCoach(): Promise<void> {
   const userId = await getUserId();
   const supabase = await createClient();
   await supabase.from("coach_messages").delete().eq("user_id", userId);
-  refresh();
+  invalidate();
 }

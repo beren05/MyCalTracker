@@ -1,7 +1,7 @@
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 
 export const inputClass =
-  "h-11 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-accent";
+  "h-11 w-full rounded-xl border border-input bg-background px-3 outline-none focus:border-accent";
 export const buttonClass =
   "h-12 rounded-xl bg-accent px-4 font-semibold text-accent-foreground disabled:opacity-60";
 export const secondaryButtonClass =
@@ -9,7 +9,7 @@ export const secondaryButtonClass =
 
 export function Page({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-4">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-4 pb-8">
       {children}
     </main>
   );
@@ -75,6 +75,6 @@ export function FormStatus({
   state: { error?: string; message?: string } | undefined;
 }) {
   if (state?.error) return <p className="pop text-sm text-danger">{state.error}</p>;
-  if (state?.message) return <p className="pop text-sm text-accent">✓ {state.message}</p>;
+  if (state?.message) return <p className="pop text-sm text-ok">✓ {state.message}</p>;
   return null;
 }

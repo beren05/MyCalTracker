@@ -1,104 +1,95 @@
+import Link from "next/link";
 import type React from "react";
 import { round } from "@/lib/nutrition";
 import { CountUp } from "./count-up";
 
-export function CalorieRing({
+type Tone = "cal" | "pro";
+
+const TONE = {
+  cal: { dot: "bg-cal", bar: "bg-cal" },
+  pro: { dot: "bg-pro", bar: "bg-pro" },
+} as const;
+
+/**
+ * One of the two headline numbers on the home screen: how much is left to the
+ * goal. Calories turn red past the goal; protein turns green once reached.
+ */
+export function GoalCard({
+  tone,
+  label,
   eaten,
   goal,
-  burned,
+  unit,
+  i = 0,
 }: {
+  tone: Tone;
+  label: string;
   eaten: number;
   goal: number | null;
-  burned: number | null;
+  unit?: string;
+  i?: number;
 }) {
-  const size = 168;
-  const stroke = 12;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
+  const t = TONE[tone];
+  const left = goal != null ? round(goal - eaten) : null;
   const pct = goal ? Math.min(eaten / goal, 1) : 0;
-  const over = goal != null && eaten > goal;
-  const remaining = goal != null ? round(goal - eaten) : null;
+  const reached = left != null && left <= 0;
+  const over = tone === "cal" && left != null && left < 0;
+  const done = tone === "pro" && reached;
+
+  let caption: React.ReactNode;
+  if (goal == null) caption = "נאכל היום";
+  else if (over) caption = "מעל היעד";
+  else if (done) caption = <>הגעת ליעד <span className="font-num">{goal.toLocaleString("he-IL")}</span></>;
+  else caption = <>{tone === "cal" ? "נשארו" : "חסרים"} מתוך <span className="font-num">{goal.toLocaleString("he-IL")}</span></>;
+
+  const shown = goal == null || done ? round(eaten) : Math.abs(left!);
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="relative" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="-rotate-90" aria-hidden>
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />
-          {goal != null && eaten > 0 && (
-            <circle
-              className="ring-fill"
-              cx={size / 2}
-              cy={size / 2}
-              r={r}
-              fill="none"
-              stroke={over ? "var(--danger)" : "var(--accent)"}
-              strokeWidth={stroke}
-              strokeLinecap="round"
-              style={{ strokeDasharray: `${pct * c} ${c}` }}
-            />
-          )}
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          {remaining != null ? (
-            <>
-              <span className={`text-3xl font-bold tabular-nums ${over ? "text-danger" : ""}`}>
-                <CountUp value={Math.abs(remaining)} />
-              </span>
-              <span className="text-xs text-muted">{over ? 'קק"ל מעל היעד' : 'קק"ל נשארו'}</span>
-            </>
-          ) : (
-            <>
-              <span className="text-3xl font-bold tabular-nums">
-                <CountUp value={round(eaten)} />
-              </span>
-              <span className="text-xs text-muted">קק&quot;ל</span>
-            </>
-          )}
-        </div>
+    <div
+      className="rise flex min-w-0 flex-col gap-1.5 rounded-3xl border border-border bg-surface p-4"
+      style={{ "--i": i } as React.CSSProperties}
+    >
+      <div className="flex items-center gap-1.5 text-[13px] text-muted">
+        <span aria-hidden className={`h-2 w-2 rounded-full ${t.dot}`} />
+        {label}
       </div>
-      <dl className="flex flex-1 flex-col gap-2 text-sm">
-        <Row label="יעד" value={goal != null ? goal.toLocaleString("he-IL") : "–"} />
-        <Row label="נאכל" value={<CountUp value={round(eaten)} />} />
-        {burned != null && <Row label="שריפה בפעילות" value={round(burned).toLocaleString("he-IL")} />}
-      </dl>
+      <p className={`font-num text-[40px] leading-none font-bold tabular-nums ${over ? "text-danger" : ""}`}>
+        <CountUp value={shown} />
+        {unit && <span className="text-lg font-medium"> {unit}</span>}
+      </p>
+      <p className={`text-[13px] ${over ? "text-danger" : done ? "text-ok" : "text-muted"}`}>{caption}</p>
+      {goal != null ? (
+        <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
+          <div
+            className={`grow-x h-full rounded-full ${over ? "bg-danger" : done ? "bg-ok" : t.bar}`}
+            style={{ width: `${pct * 100}%` }}
+          />
+        </div>
+      ) : (
+        <Link href="/settings" className="mt-1 text-[13px] underline underline-offset-2">
+          הגדרת יעד
+        </Link>
+      )}
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex justify-between border-b border-border pb-1 last:border-0">
-      <dt className="text-muted">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-export function MacroMeter({
-  label,
-  value,
-  goal,
-}: {
-  label: string;
-  value: number;
-  goal: number | null;
-}) {
+/** Secondary macros: one quiet line of small bars. */
+export function MiniMacro({ label, value, goal }: { label: string; value: number; goal: number | null }) {
   const pct = goal ? Math.min(value / goal, 1) : 0;
   const over = goal != null && value > goal * 1.1;
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between text-sm">
-        <span>{label}</span>
-        <span className="tabular-nums text-muted">
-          <span className="text-foreground">
-            <CountUp value={round(value)} duration={700} />
-          </span>
-          {goal != null ? ` / ${goal}` : ""} ג׳
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-1 text-xs">
+        <span className="text-muted">{label}</span>
+        <span className="font-num tabular-nums">
+          {round(value)}
+          {goal != null && <span className="text-muted">/{goal}</span>}
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-border">
+      <div className="h-1 overflow-hidden rounded-full bg-surface-2">
         <div
-          className={`grow-x h-full rounded-full ${over ? "bg-danger" : "bg-accent"}`}
+          className={`grow-x h-full rounded-full ${over ? "bg-danger" : "bg-muted"}`}
           style={{ width: `${pct * 100}%` }}
         />
       </div>

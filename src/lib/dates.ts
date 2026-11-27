@@ -48,6 +48,25 @@ export function formatDayShort(isoDate: string): string {
   }).format(utc(isoDate));
 }
 
+/** Hebrew weekday letter for the week strip: "א׳" … "ש׳". */
+export function weekdayLetter(isoDate: string): string {
+  return new Intl.DateTimeFormat("he-IL", { weekday: "narrow", timeZone: "UTC" }).format(utc(isoDate));
+}
+
+export function dayOfMonth(isoDate: string): number {
+  return Number(isoDate.slice(8, 10));
+}
+
+/** "08:10" for a timestamp, in the user's timezone. */
+export function formatTime(timestamp: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("he-IL", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(new Date(timestamp));
+}
+
 export function ageFrom(birthDate: string | null, today: string): number | null {
   if (!birthDate) return null;
   const [by, bm, bd] = birthDate.split("-").map(Number);

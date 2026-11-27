@@ -22,6 +22,7 @@ export function WeightForm({
         <input
           name="weight_kg"
           inputMode="decimal"
+          enterKeyHint="done"
           required
           defaultValue={defaultWeight ?? ""}
           placeholder={isToday ? 'משקל היום (ק"ג)' : 'משקל ביום זה (ק"ג)'}
@@ -32,7 +33,7 @@ export function WeightForm({
           disabled={pending}
           className="h-11 shrink-0 rounded-xl bg-accent px-4 font-semibold text-accent-foreground disabled:opacity-60"
         >
-          {pending ? "שומר..." : "שמירה"}
+          {pending ? "שומר…" : "שמירה"}
         </button>
       </div>
       <FormStatus state={state} />

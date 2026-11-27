@@ -2,25 +2,39 @@
 
 :root {
   color-scheme: light dark;
-  --background: #f7f7f8;
+  /* Chrome is neutral; colour only ever means data:
+     --cal = calories (amber), --pro = protein (blue), --ok = goal reached. */
+  --background: #f6f5f2;
   --surface: #ffffff;
-  --foreground: #111114;
-  --muted: #6b6b76;
-  --border: #e4e4e9;
-  --accent: #16a34a;
+  --surface-2: #eeede8;
+  --foreground: #16171a;
+  --muted: #5c5e66;
+  --border: #e4e2dc;
+  /* Form-control outlines: stronger than card borders so inputs read as inputs. */
+  --input-border: #aeaca5;
+  /* Primary controls are ink-on-paper (black in light, white in dark). */
+  --accent: #16171a;
   --accent-foreground: #ffffff;
+  --cal: #b45309;
+  --pro: #1d4ed8;
+  --ok: #15803d;
   --danger: #dc2626;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0b0b0d;
-    --surface: #17171b;
-    --foreground: #f2f2f5;
-    --muted: #9a9aa6;
-    --border: #2a2a31;
-    --accent: #22c55e;
-    --accent-foreground: #04120a;
+    --background: #0e0f12;
+    --surface: #181a1f;
+    --surface-2: #23262c;
+    --foreground: #f3f4f6;
+    --muted: #a1a4ad;
+    --border: #2b2e35;
+    --input-border: #565662;
+    --accent: #f3f4f6;
+    --accent-foreground: #0e0f12;
+    --cal: #fbbf24;
+    --pro: #60a5fa;
+    --ok: #4ade80;
     --danger: #f87171;
   }
 }
@@ -28,13 +42,33 @@
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-input: var(--input-border);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-cal: var(--cal);
+  --color-pro: var(--pro);
+  --color-ok: var(--ok);
   --color-danger: var(--danger);
   --font-sans: var(--font-heebo);
+  /* Big numbers: Rubik, fixed-width digits so counters don't jitter. */
+  --font-num: var(--font-rubik), var(--font-heebo);
+}
+
+/* Keyboard / switch-control focus. In a layer so utilities (e.g. outline-none) can still override. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+html,
+body {
+  overscroll-behavior: none;
 }
 
 body {
@@ -123,16 +157,27 @@ a:active {
   0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
   40% { transform: translateY(-4px); opacity: 1; }
 }
-@keyframes scan {
-  from { top: -33%; }
-  to { top: 100%; }
-}
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(-16px) scale(0.95); }
 }
 @keyframes toast-out {
   to { opacity: 0; transform: translateY(-12px) scale(0.97); }
 }
+
+/* Bottom sheet entrance (the /add logger). */
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(28px); }
+}
+.sheet-in { animation: sheet-in 360ms var(--ease-out) both; }
+
+.toast-in { animation: toast-in 420ms var(--ease-spring) both; }
+.toast-out { animation: toast-out 280ms ease-in both; }
+/* Photo "scanning" sweep: transform only (was animating `top`). */
+@keyframes scan-sweep {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(300%); }
+}
+.scan-sweep { animation: scan-sweep 1.6s ease-in-out infinite alternate; }
 
 /* Content cards rise in, staggered via --i (set inline). */
 .rise {
@@ -177,6 +222,9 @@ a:active {
 .typing-dot:nth-child(3) { animation-delay: 0.3s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rise, .fade-in, .pop, .grow-x, .ring-fill { animation: none; }
-  .skeleton, .typing-dot { animation-duration: 0s; }
+  .rise, .fade-in, .pop, .grow-x, .ring-fill, .toast-in, .scan-sweep, .sheet-in { animation: none; }
+  .toast-out { animation: none; opacity: 0; }
+  .skeleton, .typing-dot { animation: none; }
+  .grow-x, .ring-fill { transition: none; }
+  html { scroll-behavior: auto; }
 }

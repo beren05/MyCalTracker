@@ -24,7 +24,7 @@ function tickIndexes(n: number) {
 
 function Tooltip({ text }: { text: string }) {
   return (
-    <div className="pop pointer-events-none absolute -top-1 start-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border border-border bg-surface px-2 py-1 text-xs shadow">
+    <div className="pop pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border border-border bg-surface px-2 py-1 text-xs shadow">
       {text}
     </div>
   );
@@ -35,10 +35,13 @@ export function DailyBars({
   points,
   goal,
   unit,
+  color = "var(--foreground)",
 }: {
   points: Point[];
   goal: number | null;
   unit: string;
+  /** Bar colour: the series' data colour (calories amber, protein blue). */
+  color?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const max = niceMax(Math.max(goal ?? 0, ...points.map((p) => p.value ?? 0)) * 1.05);
@@ -66,7 +69,7 @@ export function DailyBars({
               y={y(p.value)}
               height={h}
               rx={Math.min(4, (slot * 0.64 * 3) / 2)}
-              fill="var(--accent)"
+              fill={color}
               opacity={active == null || active === i ? 1 : 0.45}
               style={{
                 transformBox: "fill-box",
@@ -175,7 +178,7 @@ export function WeightLine({ points }: { points: Point[] }) {
               x2={`${xPct(p.i)}%`}
               y1={y(prev.value)}
               y2={y(p.value)}
-              stroke="var(--accent)"
+              stroke="var(--foreground)"
               strokeWidth={2}
               strokeLinecap="round"
             />
@@ -187,7 +190,7 @@ export function WeightLine({ points }: { points: Point[] }) {
             cx={`${xPct(p.i)}%`}
             cy={y(p.value)}
             r={active === p.i ? 6 : 4}
-            fill="var(--accent)"
+            fill="var(--foreground)"
             stroke="var(--surface)"
             strokeWidth={2}
             style={{ transition: "r 150ms" }}

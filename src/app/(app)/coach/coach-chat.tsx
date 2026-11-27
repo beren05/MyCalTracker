@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import type { CoachMessage } from "@/lib/types";
 
 const SUGGESTIONS = [
@@ -16,6 +17,7 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
   const [messages, setMessages] = useState<Msg[]>(initial);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const router = useRouter();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,6 +62,8 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
       append("\n\n⚠️ החיבור נקטע, נסה/י שוב.");
     } finally {
       setStreaming(false);
+      // New messages are in the DB now; drop the client-cached coach page.
+      router.refresh();
     }
   }
 
@@ -75,7 +79,7 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
               key={s}
               type="button"
               onClick={() => send(s)}
-              className="rise rounded-xl border border-border bg-surface px-3 py-2 text-start text-sm transition-colors hover:border-accent"
+              className="rise min-h-11 rounded-xl border border-border bg-surface px-3 py-2 text-start text-sm transition-colors hover:border-foreground"
               style={{ "--i": i } as CSSProperties}
             >
               {s}
@@ -117,11 +121,15 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
           e.preventDefault();
           void send(input);
         }}
-        className="sticky bottom-24 mt-auto flex gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm transition-colors focus-within:border-accent"
+        className="sticky bottom-0 mt-auto flex gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm transition-colors focus-within:border-foreground"
       >
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onFocus={() =>
+            // Wait for the keyboard animation, then keep the latest message in view.
+            setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 350)
+          }
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -129,12 +137,14 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
             }
           }}
           rows={1}
-          placeholder="שאל/י את המאמן..."
+          enterKeyHint="send"
+          aria-label="הודעה למאמן"
+          placeholder="שאל/י את המאמן…"
           className="max-h-32 flex-1 resize-none bg-transparent px-2 py-2 outline-none"
         />
         <button
           disabled={streaming || !input.trim()}
-          className="h-10 shrink-0 rounded-xl bg-accent px-4 font-semibold text-accent-foreground transition-opacity disabled:opacity-40"
+          className="h-11 shrink-0 self-end rounded-xl bg-accent px-4 font-semibold text-accent-foreground transition-opacity disabled:opacity-40"
         >
           שליחה
         </button>

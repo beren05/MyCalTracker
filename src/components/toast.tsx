@@ -28,20 +28,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur ${
+            className={`${t.leaving ? "toast-out" : "toast-in"} flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur ${
               t.tone === "ok"
-                ? "border-accent/30 bg-surface/95 text-foreground"
+                ? "border-border bg-surface/95 text-foreground"
                 : "border-danger/40 bg-surface/95 text-danger"
             }`}
-            style={{
-              animation: t.leaving
-                ? "toast-out 280ms ease-in both"
-                : "toast-in 420ms var(--ease-spring) both",
-            }}
           >
             <span
+              aria-hidden
               className={`pop flex h-5 w-5 items-center justify-center rounded-full text-xs ${
-                t.tone === "ok" ? "bg-accent text-accent-foreground" : "bg-danger text-white"
+                t.tone === "ok" ? "bg-ok text-background" : "bg-danger text-background"
               }`}
             >
               {t.tone === "ok" ? "✓" : "!"}

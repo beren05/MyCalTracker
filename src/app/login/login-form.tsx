@@ -18,6 +18,8 @@ export function LoginForm() {
         type="email"
         required
         autoComplete="email"
+        spellCheck={false}
+        autoCapitalize="none"
         placeholder="אימייל"
         dir="ltr"
         className={`${inputClass} text-end placeholder:text-end`}
@@ -38,13 +40,13 @@ export function LoginForm() {
         disabled={pending}
         className="h-12 rounded-xl bg-accent font-semibold text-accent-foreground disabled:opacity-60"
       >
-        {pending ? "רגע..." : mode === "signin" ? "התחברות" : "הרשמה"}
+        {pending ? "רגע…" : mode === "signin" ? "התחברות" : "הרשמה"}
       </button>
 
       <button
         type="button"
         onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-        className="text-sm text-muted"
+        className="min-h-11 text-sm text-muted"
       >
         {mode === "signin" ? "אין לך חשבון? להרשמה" : "יש לך חשבון? להתחברות"}
       </button>

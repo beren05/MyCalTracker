@@ -59,6 +59,14 @@ export function sumNutrients(items: Partial<Nutrients>[]): Nutrients {
 }
 
 /** Meal implied by the local hour, used as the default when adding food. */
+/** Short labels for tight controls (the meal picker). */
+export const MEAL_SHORT: Record<Meal, string> = {
+  breakfast: "בוקר",
+  lunch: "צהריים",
+  dinner: "ערב",
+  snack: "נשנוש",
+};
+
 export function mealForHour(hour: number): Meal {
   if (hour >= 4 && hour < 11) return "breakfast";
   if (hour >= 11 && hour < 16) return "lunch";

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Page, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 import { getRecentFoods, getUserId, resolveDate } from "@/lib/data";
 import { formatDayLong } from "@/lib/dates";
 import { MEALS, mealForHour } from "@/lib/nutrition";
@@ -8,13 +8,15 @@ import { AddFood } from "./add-food";
 
 export const maxDuration = 60;
 
+/** The food logger, drawn as a bottom sheet rising over the app. */
 export default function AddPage({ searchParams }: PageProps<"/add">) {
   return (
-    <Page>
-      <Suspense fallback={<Skeleton className="h-96" />}>
+    <main className="sheet-in mx-auto mt-3 flex w-full max-w-md flex-1 flex-col gap-4 rounded-t-[28px] border border-b-0 border-border bg-surface px-4 pt-2 pb-8">
+      <span aria-hidden className="h-1.5 w-10 self-center rounded-full bg-border" />
+      <Suspense fallback={<Skeleton className="h-96 bg-background" />}>
         <AddFoodLoader searchParams={searchParams} />
       </Suspense>
-    </Page>
+    </main>
   );
 }
 
@@ -34,22 +36,18 @@ async function AddFoodLoader({ searchParams }: Pick<PageProps<"/add">, "searchPa
     }).format(new Date()),
   );
   const defaultMeal: Meal = MEALS.includes(meal as Meal) ? (meal as Meal) : mealForHour(hour);
+  const backHref = date === today ? "/" : `/?d=${date}`;
 
   return (
-    <>
-      <header>
-        <h1 className="text-xl font-bold">הוספת אוכל</h1>
-        <p className="text-xs text-muted">{date === today ? "היום" : formatDayLong(date)}</p>
-      </header>
-      <AddFood
-        // Next keeps visited pages alive (<Activity>); remount when the target day/meal changes.
-        key={`${date}|${defaultMeal}`}
-        date={date}
-        backHref={date === today ? "/" : `/?d=${date}`}
-        defaultMeal={defaultMeal}
-        userId={userId}
-        recent={recent}
-      />
-    </>
+    <AddFood
+      // Next keeps visited pages alive (<Activity>); remount when the target day/meal changes.
+      key={`${date}|${defaultMeal}`}
+      date={date}
+      dayLabel={date === today ? null : formatDayLong(date)}
+      backHref={backHref}
+      defaultMeal={defaultMeal}
+      userId={userId}
+      recent={recent}
+    />
   );
 }
