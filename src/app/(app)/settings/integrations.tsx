@@ -107,7 +107,6 @@ export function HealthSetup({ url, token }: { url: string; token: string }) {
       steps: 8432,
       active_energy_kcal: 512,
       resting_energy_kcal: 1650,
-      weight_kg: 78.4,
       workouts: [{ title: "ריצה", start: "2026-11-27T07:00:00+02:00", duration_min: 35, calories: 380 }],
     },
     null,
@@ -117,7 +116,7 @@ export function HealthSetup({ url, token }: { url: string; token: string }) {
   return (
     <div className="flex flex-col gap-4 text-sm">
       <p className="text-muted">
-        אין ל-Apple Health ממשק ווב, אז קיצור דרך באייפון שולח לכאן את הצעדים, האנרגיה והמשקל של היום.
+        אין ל-Apple Health ממשק ווב, אז קיצור דרך באייפון שולח לכאן את הצעדים והאנרגיה של היום. המשקל נרשם רק באפליקציה.
       </p>
 
       <ol className="flex flex-col gap-4">
@@ -165,7 +164,7 @@ export function HealthSetup({ url, token }: { url: string; token: string }) {
           <CopyRow label="Authorization header" value={`Bearer ${token}`} />
           <p className="text-muted">
             בקשת POST עם גוף JSON. כל השדות אופציונליים, והמפתחות באותיות קטנות בדיוק כך: steps,
-            active_energy_kcal, resting_energy_kcal, weight_kg. אפשר לשלוח מספרים גם כטקסט.
+            active_energy_kcal, resting_energy_kcal. אפשר לשלוח מספרים גם כטקסט. משקל לא מתקבל מכאן.
           </p>
           <pre className="overflow-x-auto rounded-lg bg-surface p-2 text-[11px]" dir="ltr">
             {example}

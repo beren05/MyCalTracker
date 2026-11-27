@@ -5,7 +5,10 @@ import { z } from "zod";
 /**
  * Apple Health ingest for the iOS Shortcut.
  * POST with header `Authorization: Bearer <ingest token>` and JSON body:
- * { date?, steps?, active_energy_kcal?, resting_energy_kcal?, weight_kg?, workouts?: [{ id?, title, start, end?, duration_min?, calories? }] }
+ * { date?, steps?, active_energy_kcal?, resting_energy_kcal?, workouts?: [{ id?, title, start, end?, duration_min?, calories? }] }
+ *
+ * Weight is entered in the app only: a `weight_kg` sent by the Shortcut is
+ * accepted but ignored, so an older Health weigh-in never overwrites it.
  */
 const num = z.union([z.number(), z.string(), z.null()]).optional();
 const Payload = z.object({
@@ -51,7 +54,7 @@ export async function POST(request: NextRequest) {
     steps: clean(p.steps),
     active_energy_kcal: clean(p.active_energy_kcal),
     resting_energy_kcal: clean(p.resting_energy_kcal),
-    weight_kg: clean(p.weight_kg),
+    weight_kg: null, // weight comes from the app only (see above)
     workouts: (p.workouts ?? []).map((w) => ({
       ...w,
       duration_min: clean(w.duration_min),
