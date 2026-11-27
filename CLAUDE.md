@@ -18,7 +18,7 @@ Personal calorie / macro tracker (single user: the owner). Web app (PWA) used ma
 - Use logical Tailwind utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) instead of left/right so RTL works.
 
 ## Database
-- SQL migrations live in `supabase/migrations/` and are run manually in the Supabase SQL editor (in order: 0001, 0002).
+- SQL migrations live in `supabase/migrations/` and are run manually in the Supabase SQL editor (in order: 0001, 0002, 0003).
 - Every table has RLS enabled with `user_id = auth.uid()` policies.
 
 ## Features (status)
@@ -26,7 +26,7 @@ Personal calorie / macro tracker (single user: the owner). Web app (PWA) used ma
 2. Photo/text logging — done: `/add` is a bottom-sheet logger (describe/photo box + recent foods; search, barcode and manual entry are secondary views). Browser compresses + uploads to `food-photos/<uid>/`, `/api/analyze` sends it to Claude (`src/lib/ai.ts`, structured output), user edits items, then saves.
 3. Manual entry — done: Open Food Facts (search-a-licious API, Hebrew products) + USDA (Latin queries; `USDA_API_KEY` optional), barcode by typing digits, manual form, recent foods. Camera barcode scanning not done (no BarcodeDetector in iOS Safari).
 4. Daily dashboard + goals — done: `/` with `?d=` day navigation; goals + Mifflin-St Jeor calculator in `/settings`; `/progress` charts (calories, protein, weight) and workouts.
-5. AI coach — done: `/coach`, streamed from `/api/coach`; context = profile, goals, today's log, 14-day history, workouts. History in `coach_messages`.
+5. AI coach — done: `/coach`, streamed from `/api/coach`; context = profile, goals, today's log, 14-day history, workouts. History in `coach_messages`. Runs on `COACH_MODEL` (Sonnet); photo analysis on `MODEL` (Opus). The coach can propose diary entries via the `propose_food_log` tool (`src/lib/coach-log.ts`): the reply streams as NDJSON events, each proposal shows as a confirm card and is stored in `coach_messages.proposals`; nothing is saved until the user confirms (`logCoachProposal` in `actions.ts`). Home shows a daily AI feedback card (`src/lib/insight.ts`, today only, once something is logged), cached in `daily_insights` and regenerated only when its fingerprint (log, goals, part of day) changes.
 6. Integrations:
    - Apple Health: iOS Shortcut POSTs to `/api/health` with `Authorization: Bearer <profiles.ingest_token>`; handled by the `ingest_health` SECURITY DEFINER function (no service-role key needed). Setup instructions are in `/settings`.
    - Hevy: API key stored in `profiles.hevy_api_key`, synced server-side on demand (`syncHevy` in `src/app/actions.ts`).

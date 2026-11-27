@@ -5,7 +5,8 @@ import { GoalCard, MiniMacro } from "@/components/meters";
 import { getEntries, getHistory, getMetrics, getWorkouts, loadDay, type DaySummary } from "@/lib/data";
 import { addDays, dayOfMonth, formatDayLong, formatTime, weekdayLetter } from "@/lib/dates";
 import { MEAL_LABELS, MEALS, round, sumNutrients } from "@/lib/nutrition";
-import type { FoodEntry, Meal } from "@/lib/types";
+import { getTodayInsight, type Insight } from "@/lib/insight";
+import type { FoodEntry, Meal, Profile } from "@/lib/types";
 import { DayPicker, WeightChip } from "./day-controls";
 
 export default function Home({ searchParams }: PageProps<"/">) {
@@ -98,6 +99,13 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         <MiniMacro label="סיבים" value={totals.fiber_g} goal={profile.goal_fiber_g} />
       </div>
 
+      {/* AI feedback: today only, once something is logged (no API call on an empty day). */}
+      {isToday && entries.length > 0 && (
+        <Suspense fallback={<Skeleton className="h-28 rounded-3xl" />}>
+          <DayInsight today={today} entries={entries} profile={profile} />
+        </Suspense>
+      )}
+
       <Link
         href={`/add${dayQuery}`}
         className="flex h-14 items-center gap-2.5 rounded-full border border-border bg-surface ps-5 pe-1.5"
@@ -189,6 +197,47 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         </section>
       )}
     </>
+  );
+}
+
+const TONE_DOT: Record<Insight["tone"], string> = {
+  good: "bg-ok",
+  watch: "bg-cal",
+  over: "bg-danger",
+};
+
+/** The coach's short take on today; cached server-side until the log changes. */
+async function DayInsight({
+  today,
+  entries,
+  profile,
+}: {
+  today: string;
+  entries: FoodEntry[];
+  profile: Profile;
+}) {
+  const insight = await getTodayInsight(today, entries, profile);
+  if (!insight) return null;
+  return (
+    <section aria-labelledby="insight-title" className="fade-in flex flex-col gap-2 rounded-3xl border border-border bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="insight-title" className="flex items-center gap-1.5 text-[13px] text-muted">
+          <span aria-hidden className={`h-2 w-2 rounded-full ${TONE_DOT[insight.tone]}`} />
+          משוב מהמאמן
+        </h2>
+        <Link href="/coach" className="-my-3 flex min-h-11 items-center text-[13px] underline underline-offset-2">
+          לשאול את המאמן
+        </Link>
+      </div>
+      <p className="text-[15px] leading-snug font-medium text-pretty">{insight.headline}</p>
+      {insight.tips.length > 0 && (
+        <ul className="flex list-disc flex-col gap-1 ps-5 text-sm leading-relaxed text-muted marker:text-border">
+          {insight.tips.slice(0, 3).map((tip, i) => (
+            <li key={i}>{tip}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

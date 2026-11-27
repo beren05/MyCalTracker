@@ -2,19 +2,29 @@
 
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { CoachMessage } from "@/lib/types";
+import type { CoachEvent } from "@/lib/coach-log";
+import type { CoachMessage, FoodProposal } from "@/lib/types";
+import { ProposalCard } from "./proposal-card";
 
 const SUGGESTIONS = [
   "מה כדאי לי לאכול לארוחת ערב לפי מה שנשאר היום?",
   "איך הייתה התזונה שלי בשבוע האחרון?",
   "אני מספיק/ה חלבון ביחס לאימונים?",
   "תן/י לי רעיון לנשנוש עשיר בחלבון",
+  "אכלתי עכשיו חביתה משתי ביצים עם סלט ופרוסת לחם, תרשום לי",
 ];
 
-type Msg = Pick<CoachMessage, "role" | "content"> & { id: string };
+type Msg = Pick<CoachMessage, "role" | "content" | "proposals"> & {
+  /** React key; for a reply still streaming, a temporary one. */
+  id: string;
+  /** Saved message id, needed to confirm its cards (null until the reply is saved). */
+  dbId: string | null;
+};
 
 export function CoachChat({ initial }: { initial: CoachMessage[] }) {
-  const [messages, setMessages] = useState<Msg[]>(initial);
+  const [messages, setMessages] = useState<Msg[]>(() =>
+    initial.map((m) => ({ ...m, proposals: m.proposals ?? [], dbId: m.id })),
+  );
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const router = useRouter();
@@ -32,13 +42,18 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
     const assistantId = `a-${Date.now()}`;
     setMessages((m) => [
       ...m,
-      { id: `u-${Date.now()}`, role: "user", content: message },
-      { id: assistantId, role: "assistant", content: "" },
+      { id: `u-${Date.now()}`, role: "user", content: message, proposals: [], dbId: null },
+      { id: assistantId, role: "assistant", content: "", proposals: [], dbId: null },
     ]);
-    const append = (chunk: string) =>
-      setMessages((m) =>
-        m.map((x) => (x.id === assistantId ? { ...x, content: x.content + chunk } : x)),
-      );
+    const patch = (fn: (x: Msg) => Msg) =>
+      setMessages((m) => m.map((x) => (x.id === assistantId ? fn(x) : x)));
+    const append = (chunk: string) => patch((x) => ({ ...x, content: x.content + chunk }));
+    const addProposal = (p: FoodProposal) => patch((x) => ({ ...x, proposals: [...x.proposals, p] }));
+    const handle = (event: CoachEvent) => {
+      if (event.type === "text") append(event.text);
+      else if (event.type === "proposal") addProposal(event.proposal);
+      else if (event.type === "done") patch((x) => ({ ...x, dbId: event.id }));
+    };
 
     try {
       const res = await fetch("/api/coach", {
@@ -51,12 +66,20 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
         append(`⚠️ ${json.error ?? "שגיאה"}`);
         return;
       }
+      // Newline-delimited JSON events: text chunks, food cards, then "done".
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      let buffer = "";
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        append(decoder.decode(value, { stream: true }));
+        buffer += decoder.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).trim();
+          buffer = buffer.slice(nl + 1);
+          if (line) handle(JSON.parse(line) as CoachEvent);
+        }
       }
     } catch {
       append("\n\n⚠️ החיבור נקטע, נסה/י שוב.");
@@ -90,28 +113,34 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
 
       <div className="flex flex-col gap-3">
         {messages.map((m) => (
-          <div
-            key={m.id}
-            className={`rise max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${
-              m.role === "user"
-                ? "self-start rounded-ss-md bg-accent text-accent-foreground"
-                : "self-end rounded-se-md border border-border bg-surface"
-            }`}
-          >
-            {m.content ? (
-              m.role === "assistant" ? (
-                <Markdown text={m.content} />
-              ) : (
-                <p className="whitespace-pre-wrap">{m.content}</p>
-              )
-            ) : (
-              <span className="flex gap-1 py-1.5 text-muted" aria-label="חושב">
-                <span className="typing-dot" />
-                <span className="typing-dot" />
-                <span className="typing-dot" />
-              </span>
+          <Fragment key={m.id}>
+            {(m.content || m.proposals.length === 0) && (
+              <div
+                className={`rise max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${
+                  m.role === "user"
+                    ? "self-start rounded-ss-md bg-accent text-accent-foreground"
+                    : "self-end rounded-se-md border border-border bg-surface"
+                }`}
+              >
+                {m.content ? (
+                  m.role === "assistant" ? (
+                    <Markdown text={m.content} />
+                  ) : (
+                    <p className="whitespace-pre-wrap">{m.content}</p>
+                  )
+                ) : (
+                  <span className="flex gap-1 py-1.5 text-muted" aria-label="חושב">
+                    <span className="typing-dot" />
+                    <span className="typing-dot" />
+                    <span className="typing-dot" />
+                  </span>
+                )}
+              </div>
             )}
-          </div>
+            {m.proposals.map((p, i) => (
+              <ProposalCard key={i} messageId={m.dbId} index={i} proposal={p} />
+            ))}
+          </Fragment>
         ))}
         <div ref={bottomRef} />
       </div>

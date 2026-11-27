@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_TZ, getProfile, getUserId, TZ_COOKIE } from "@/lib/data";
 import { addDays, isIsoDate, todayIn } from "@/lib/dates";
 import { fetchHevyWorkouts, HevyError } from "@/lib/hevy";
+import { ProposalItemSchema } from "@/lib/coach-log";
+import type { FoodProposal } from "@/lib/types";
 
 export type ActionResult = { error?: string; message?: string } | undefined;
 
@@ -294,4 +296,61 @@ export async function clearCoach(): Promise<void> {
   const supabase = await createClient();
   await supabase.from("coach_messages").delete().eq("user_id", userId);
   invalidate();
+}
+
+/** Reads one coach card; `null` if the message or card doesn't exist (RLS scopes to the user). */
+async function getProposal(messageId: string, index: number) {
+  if (!z.uuid().safeParse(messageId).success || !Number.isInteger(index) || index < 0) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("coach_messages")
+    .select("proposals")
+    .eq("id", messageId)
+    .eq("role", "assistant")
+    .maybeSingle();
+  const proposals = (data?.proposals ?? []) as FoodProposal[];
+  const proposal = proposals[index];
+  return proposal ? { supabase, proposals, proposal } : null;
+}
+
+/**
+ * Confirms a coach card: saves its items (as edited on the card) to the diary
+ * and marks the card as logged.
+ */
+export async function logCoachProposal(
+  messageId: string,
+  index: number,
+  items: unknown[],
+): Promise<ActionResult> {
+  const parsed = z.array(ProposalItemSchema).min(1).max(20).safeParse(items);
+  if (!parsed.success) return { error: "נתונים לא תקינים" };
+  const found = await getProposal(messageId, index);
+  if (!found) return { error: "ההצעה לא נמצאה" };
+  const { supabase, proposals, proposal } = found;
+  if (proposal.status !== "pending") return { error: "ההצעה כבר טופלה" };
+
+  const result = await addEntries(
+    proposal.date,
+    parsed.data.map((it) => ({
+      ...it,
+      serving_description: it.serving_description || null,
+      meal: proposal.meal,
+      source: "manual",
+    })),
+  );
+  if (result?.error) return result;
+
+  proposals[index] = { ...proposal, items: parsed.data, status: "logged" };
+  await supabase.from("coach_messages").update({ proposals }).eq("id", messageId);
+  return { message: "נשמר" };
+}
+
+export async function dismissCoachProposal(messageId: string, index: number): Promise<ActionResult> {
+  const found = await getProposal(messageId, index);
+  if (!found) return { error: "ההצעה לא נמצאה" };
+  const { supabase, proposals, proposal } = found;
+  if (proposal.status !== "pending") return;
+  proposals[index] = { ...proposal, status: "dismissed" };
+  const { error } = await supabase.from("coach_messages").update({ proposals }).eq("id", messageId);
+  return error ? { error: error.message } : undefined;
 }

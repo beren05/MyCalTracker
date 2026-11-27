@@ -82,10 +82,25 @@ export type Workout = {
   details: unknown;
 };
 
+/** One food in a coach proposal (values for the whole portion). */
+export type ProposalItem = Nutrients & {
+  name: string;
+  serving_description: string;
+};
+
+/** Food entries the coach proposed in chat; saved only when the user confirms. */
+export type FoodProposal = {
+  date: string;
+  meal: Meal;
+  items: ProposalItem[];
+  status: "pending" | "logged" | "dismissed";
+};
+
 export type CoachMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  proposals: FoodProposal[];
   created_at: string;
 };
 

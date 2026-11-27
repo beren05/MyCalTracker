@@ -1,11 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { anthropic, COACH_MODEL, FALLBACK_OPTIONS } from "@/lib/ai";
-import { getCoachMessages, getEntries, getHistory, getWorkouts, loadDay } from "@/lib/data";
-import { addDays, ageFrom } from "@/lib/dates";
-import { MEAL_LABELS, round, suggestGoals } from "@/lib/nutrition";
+import {
+  describeProposals,
+  LOG_FOOD_TOOL,
+  ProposalInputSchema,
+  toProposal,
+  type CoachEvent,
+} from "@/lib/coach-log";
+import { buildCoachContext } from "@/lib/coach-context";
+import { getCoachMessages } from "@/lib/data";
+import type { FoodProposal } from "@/lib/types";
 
 export const maxDuration = 120;
 
@@ -18,69 +25,20 @@ const INSTRUCTIONS = `אתה מאמן תזונה וכושר אישי בתוך א
 - כשמבקשים רעיון לארוחה, התאם אותו למה שנשאר מהיעדים היומיים (קלוריות וחלבון קודם כל) ותן כמויות והערכת ערכים.
 - אל תמציא נתונים שאינם בהקשר; אם חסר מידע (למשל משקל או יעדים), אמור זאת והצע להשלים בהגדרות.
 - אתה לא רופא. בשאלות רפואיות, הפרעות אכילה או ירידה חדה מאוד במשקל, הפנה בעדינות לאיש מקצוע.
-- אפשר להשתמש ב-Markdown פשוט (הדגשה, רשימות).`;
+- אפשר להשתמש ב-Markdown פשוט (הדגשה, רשימות).
 
-async function buildContext(): Promise<string> {
-  const {
-    profile,
-    today,
-    data: [entries, history, workouts],
-  } = await loadDay(undefined, (today) =>
-    Promise.all([getEntries(today), getHistory(today, 14), getWorkouts(addDays(today, -13), today)]),
-  );
+## רישום אוכל ביומן
+- כשהמשתמש/ת מספר/ת מה אכל/ה או מבקש/ת לרשום אוכל, קרא/י לכלי propose_food_log (קריאה אחת לכל ארוחה), עם הערכה לכל פריט בנפרד לפי המנה שנאכלה.
+- הכלי מציג כרטיס לאישור; שום דבר לא נשמר עד שהמשתמש/ת לוחץ/ת "הוספה ליומן". לכן אל תכתוב/י שהאוכל כבר נרשם. אחרי הקריאה מספיק משפט קצר אחד, או כלום.
+- אם הכמות לא ברורה, הערך/י כמות סבירה וכתוב/י את ההנחה ב-serving_description, במקום לשאול.
+- הארוחה: מה שנאמר, ואם לא נאמר, לפי השעה הנוכחית שבהקשר. התאריך: היום, אלא אם נאמר אחרת ("אתמול").
+- הצעות קודמות מופיעות בשיחה בסוגריים מרובעים עם הסטטוס שלהן.`;
 
-  const age = ageFrom(profile.birth_date, today);
-  const suggested = suggestGoals({ ...profile, age });
-  const lines: string[] = [];
+/** Model calls per reply: a tool round trip, plus room for one retry on a bad tool input. */
+const MAX_TURNS = 4;
 
-  lines.push(`# הקשר (נכון ל-${today}, אזור זמן ${profile.timezone})`);
-  lines.push(
-    `## פרופיל\nשם: ${profile.display_name ?? "-"} | מין: ${profile.sex === "male" ? "זכר" : profile.sex === "female" ? "נקבה" : "-"} | גיל: ${age ?? "-"} | גובה: ${profile.height_cm ?? "-"} ס"מ | משקל: ${profile.weight_kg ?? "-"} ק"ג | רמת פעילות: ${profile.activity_level ?? "-"} | מטרה: ${profile.goal_type ?? "-"}` +
-      (suggested ? ` | TDEE משוער: ${suggested.tdee}` : ""),
-  );
-  lines.push(
-    `## יעדים יומיים\nקלוריות ${profile.goal_calories ?? "-"} | חלבון ${profile.goal_protein_g ?? "-"}ג | פחמימות ${profile.goal_carbs_g ?? "-"}ג | שומן ${profile.goal_fat_g ?? "-"}ג | סיבים ${profile.goal_fiber_g ?? "-"}ג`,
-  );
-
-  const todayRow = history[history.length - 1];
-  lines.push(
-    `## היום (${today}) — נאכל עד עכשיו: ${round(todayRow.calories)} קק"ל, חלבון ${round(todayRow.protein_g)}ג, פחמימות ${round(todayRow.carbs_g)}ג, שומן ${round(todayRow.fat_g)}ג, סיבים ${round(todayRow.fiber_g)}ג`,
-  );
-  if (entries.length) {
-    for (const e of entries) {
-      lines.push(
-        `- [${e.meal ? MEAL_LABELS[e.meal] : "-"}] ${e.name}${e.serving_description ? ` (${e.serving_description})` : ""}: ${round(e.calories)} קק"ל, ח${round(e.protein_g)} פ${round(e.carbs_g)} ש${round(e.fat_g)}`,
-      );
-    }
-  } else {
-    lines.push("- עוד לא נרשם אוכל היום");
-  }
-
-  lines.push(
-    "## 14 הימים האחרונים\nתאריך | קק\"ל | חלבון | פחמ' | שומן | סיבים | פריטים | צעדים | קלוריות פעילות | משקל",
-  );
-  for (const d of history) {
-    lines.push(
-      `${d.date} | ${round(d.calories)} | ${round(d.protein_g)} | ${round(d.carbs_g)} | ${round(d.fat_g)} | ${round(d.fiber_g)} | ${d.entries} | ${d.steps ?? "-"} | ${d.active_energy_kcal != null ? round(d.active_energy_kcal) : "-"} | ${d.weight_kg ?? "-"}`,
-    );
-  }
-
-  lines.push("## אימונים ב-14 הימים האחרונים");
-  if (workouts.length) {
-    for (const w of workouts) {
-      const ex = (w.details as { exercises?: { title: string; sets: number; best: string }[] } | null)
-        ?.exercises?.map((e) => `${e.title} ${e.sets}סטים${e.best ? ` (${e.best})` : ""}`)
-        .join(", ");
-      lines.push(
-        `- ${w.log_date} ${w.title} (${w.source})${w.duration_min ? `, ${round(w.duration_min)} דק'` : ""}${w.calories ? `, ${round(w.calories)} קק"ל` : ""}${w.volume_kg ? `, נפח ${w.volume_kg} ק"ג` : ""}${ex ? ` — ${ex}` : ""}`,
-      );
-    }
-  } else {
-    lines.push("- אין אימונים רשומים");
-  }
-
-  return lines.join("\n");
-}
+const TOOL_SHOWN =
+  "הכרטיס הוצג למשתמש/ת. עוד לא נשמר כלום: הרישום קורה רק כשהמשתמש/ת מאשר/ת בכרטיס.";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -92,8 +50,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "הודעה ריקה" }, { status: 400 });
 
   // History is read before the new message is inserted; all three run in parallel.
-  const [context, previous, { error: insertError }] = await Promise.all([
-    buildContext(),
+  const [{ context, today }, previous, { error: insertError }] = await Promise.all([
+    buildCoachContext(),
     getCoachMessages(30),
     supabase
       .from("coach_messages")
@@ -106,62 +64,121 @@ export async function POST(request: NextRequest) {
   if (last?.role === "user" && last.content === parsed.data.message) previous.pop();
   const firstUser = previous.findIndex((m) => m.role === "user");
   const messages: Anthropic.Beta.BetaMessageParam[] = [
-    ...(firstUser === -1 ? [] : previous.slice(firstUser)).map((m) => ({
-      role: m.role,
-      content: m.content,
-    })),
+    ...(firstUser === -1 ? [] : previous.slice(firstUser))
+      .map((m) => ({
+        role: m.role,
+        // Cards are replayed as one line each, with whether they were logged.
+        content: [m.content, describeProposals(m.proposals ?? [])].filter(Boolean).join("\n\n"),
+      }))
+      .filter((m) => m.content.trim()),
     { role: "user", content: parsed.data.message },
   ];
 
-  const stream = anthropic().beta.messages.stream({
-    ...FALLBACK_OPTIONS,
-    model: COACH_MODEL,
-    max_tokens: 64000,
-    output_config: { effort: "low" },
-    system: [
-      { type: "text", text: INSTRUCTIONS },
-      { type: "text", text: context },
-    ],
-    messages,
-  });
-
   const encoder = new TextEncoder();
+  let current: { abort(): void } | null = null;
+
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let closed = false;
+      const send = (event: CoachEvent) => {
+        if (!closed) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+      };
       let text = "";
+      const say = (chunk: string) => {
+        text += chunk;
+        send({ type: "text", text: chunk });
+      };
+      const proposals: FoodProposal[] = [];
+
       try {
-        for await (const event of stream) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            text += event.delta.text;
-            controller.enqueue(encoder.encode(event.delta.text));
+        for (let turn = 0; turn < MAX_TURNS; turn++) {
+          const stream = anthropic().beta.messages.stream({
+            ...FALLBACK_OPTIONS,
+            model: COACH_MODEL,
+            max_tokens: 64000,
+            output_config: { effort: "low" },
+            system: [
+              { type: "text", text: INSTRUCTIONS },
+              { type: "text", text: context },
+            ],
+            tools: [LOG_FOOD_TOOL],
+            messages,
+          });
+          current = stream;
+
+          let final: Anthropic.Beta.BetaMessage;
+          try {
+            for await (const event of stream) {
+              if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+                say(event.delta.text);
+              }
+            }
+            final = await stream.finalMessage();
+          } catch (e) {
+            // Rate limits, auth, aborts: not ours to retry here.
+            if (e instanceof Anthropic.APIError) throw e;
+            // Eager input streaming: tool JSON the SDK couldn't parse at all. Re-ask.
+            console.error("coach tool input unparseable", e);
+            continue;
           }
-        }
-        const final = await stream.finalMessage();
-        if (final.stop_reason === "refusal") {
-          const note = "\n\n(לא אוכל לעזור בזה.)";
-          text += note;
-          controller.enqueue(encoder.encode(note));
+
+          if (final.stop_reason === "refusal") {
+            say("\n\n(לא אוכל לעזור בזה.)");
+            break;
+          }
+          // max_tokens can cut a tool input short: never act on that turn's tools.
+          if (final.stop_reason !== "tool_use") break;
+
+          // Pass the turn back unchanged (thinking blocks included) with the results.
+          messages.push({ role: "assistant", content: final.content });
+          const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+          for (const block of final.content) {
+            if (block.type !== "tool_use") continue;
+            const input =
+              block.name === LOG_FOOD_TOOL.name ? ProposalInputSchema.safeParse(block.input) : null;
+            if (!input?.success) {
+              results.push({
+                type: "tool_result",
+                tool_use_id: block.id,
+                is_error: true,
+                content: JSON.stringify({ INVALID_JSON: JSON.stringify(block.input) }),
+              });
+              continue;
+            }
+            const proposal = toProposal(input.data, today);
+            proposals.push(proposal);
+            send({ type: "proposal", proposal });
+            results.push({ type: "tool_result", tool_use_id: block.id, content: TOOL_SHOWN });
+          }
+          messages.push({ role: "user", content: results });
         }
       } catch (e) {
-        console.error("coach stream failed", e);
-        const note = "\n\n⚠️ אירעה שגיאה בתשובה, נסה/י שוב.";
-        text += note;
-        controller.enqueue(encoder.encode(note));
-      } finally {
-        if (text.trim()) {
-          await supabase
-            .from("coach_messages")
-            .insert({ user_id: userId, role: "assistant", content: text });
+        if (!(e instanceof Anthropic.APIUserAbortError)) {
+          console.error("coach stream failed", e);
+          say("\n\n⚠️ אירעה שגיאה בתשובה, נסה/י שוב.");
         }
+      } finally {
+        let id: string | null = null;
+        if (text.trim() || proposals.length) {
+          const { data } = await supabase
+            .from("coach_messages")
+            .insert({ user_id: userId, role: "assistant", content: text, proposals })
+            .select("id")
+            .single();
+          id = data?.id ?? null;
+        }
+        // The client needs the id to confirm a card.
+        send({ type: "done", id });
+        closed = true;
         controller.close();
       }
     },
     cancel() {
-      stream.abort();
+      current?.abort();
     },
   });
 
   return new Response(body, {
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
   });
 }

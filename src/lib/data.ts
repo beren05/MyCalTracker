@@ -212,7 +212,7 @@ export async function getCoachMessages(limit = 60): Promise<CoachMessage[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("coach_messages")
-    .select("id, role, content, created_at")
+    .select("id, role, content, proposals, created_at")
     .order("created_at", { ascending: false })
     .limit(limit);
   return ((data ?? []) as CoachMessage[]).reverse();
