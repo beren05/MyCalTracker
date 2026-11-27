@@ -1,0 +1,112 @@
+import type {
+  ActivityLevel,
+  GoalType,
+  Meal,
+  Nutrients,
+  Profile,
+} from "./types";
+
+export const MEALS: Meal[] = ["breakfast", "lunch", "dinner", "snack"];
+
+export const MEAL_LABELS: Record<Meal, string> = {
+  breakfast: "ארוחת בוקר",
+  lunch: "ארוחת צהריים",
+  dinner: "ארוחת ערב",
+  snack: "נשנושים",
+};
+
+export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
+  sedentary: "יושבני (כמעט בלי פעילות)",
+  light: "קל (1–3 אימונים בשבוע)",
+  moderate: "בינוני (3–5 אימונים בשבוע)",
+  active: "פעיל (6–7 אימונים בשבוע)",
+  very_active: "פעיל מאוד (עבודה פיזית + אימונים)",
+};
+
+export const GOAL_LABELS: Record<GoalType, string> = {
+  lose: "ירידה במשקל",
+  maintain: "שמירה",
+  gain: "עלייה במסה",
+};
+
+const ACTIVITY_FACTOR: Record<ActivityLevel, number> = {
+  sedentary: 1.2,
+  light: 1.375,
+  moderate: 1.55,
+  active: 1.725,
+  very_active: 1.9,
+};
+
+export const ZERO: Nutrients = {
+  calories: 0,
+  protein_g: 0,
+  carbs_g: 0,
+  fat_g: 0,
+  fiber_g: 0,
+};
+
+export function sumNutrients(items: Partial<Nutrients>[]): Nutrients {
+  return items.reduce<Nutrients>(
+    (acc, i) => ({
+      calories: acc.calories + Number(i.calories ?? 0),
+      protein_g: acc.protein_g + Number(i.protein_g ?? 0),
+      carbs_g: acc.carbs_g + Number(i.carbs_g ?? 0),
+      fat_g: acc.fat_g + Number(i.fat_g ?? 0),
+      fiber_g: acc.fiber_g + Number(i.fiber_g ?? 0),
+    }),
+    { ...ZERO },
+  );
+}
+
+/** Meal implied by the local hour, used as the default when adding food. */
+export function mealForHour(hour: number): Meal {
+  if (hour >= 4 && hour < 11) return "breakfast";
+  if (hour >= 11 && hour < 16) return "lunch";
+  if (hour >= 17 && hour < 23) return "dinner";
+  return "snack";
+}
+
+export function round(n: number | null | undefined, digits = 0): number {
+  const f = 10 ** digits;
+  return Math.round(Number(n ?? 0) * f) / f;
+}
+
+export type SuggestedGoals = {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  tdee: number;
+};
+
+/** Mifflin-St Jeor BMR × activity factor, adjusted for the goal. */
+export function suggestGoals(input: {
+  sex: Profile["sex"];
+  age: number | null;
+  height_cm: number | null;
+  weight_kg: number | null;
+  activity_level: ActivityLevel | null;
+  goal_type: GoalType | null;
+}): SuggestedGoals | null {
+  const { sex, age, height_cm, weight_kg } = input;
+  if (!sex || !age || !height_cm || !weight_kg) return null;
+
+  const bmr =
+    10 * weight_kg + 6.25 * height_cm - 5 * age + (sex === "male" ? 5 : -161);
+  const tdee = bmr * ACTIVITY_FACTOR[input.activity_level ?? "light"];
+  const goal = input.goal_type ?? "maintain";
+  const calories = Math.round(
+    goal === "lose" ? tdee - 500 : goal === "gain" ? tdee + 300 : tdee,
+  );
+
+  const protein_g = Math.round(weight_kg * (goal === "maintain" ? 1.6 : 2));
+  const fat_g = Math.round((calories * 0.27) / 9);
+  const carbs_g = Math.max(
+    0,
+    Math.round((calories - protein_g * 4 - fat_g * 9) / 4),
+  );
+  const fiber_g = Math.round((calories / 1000) * 14);
+
+  return { calories, protein_g, carbs_g, fat_g, fiber_g, tdee: Math.round(tdee) };
+}

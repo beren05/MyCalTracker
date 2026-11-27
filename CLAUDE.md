@@ -1,0 +1,40 @@
+@AGENTS.md
+
+# MyCalTracker
+
+Personal calorie / macro tracker (single user: the owner). Web app (PWA) used mainly on iPhone via "Add to Home Screen". No Mac is available, so no native iOS build.
+
+## Stack
+- Next.js 16 (App Router, `src/`), TypeScript, Tailwind CSS v4. Next 16 renamed `middleware` → `proxy` (`src/proxy.ts`).
+- Supabase: Auth (Google + email/password), Postgres, Storage (food photos). Clients in `src/lib/supabase/`.
+- AI (photo → nutrition, coach chat): Claude API, called **only from server code** (route handlers / server actions). API keys never reach the browser.
+- Deploy: Vercel.
+
+## UI rules
+- Hebrew UI, `dir="rtl"`, `lang="he"`. All user-facing strings in Hebrew.
+- Dark mode supported (follows system via `prefers-color-scheme`; colors come from CSS variables in `globals.css`).
+- Mobile-first: design for ~390px wide iPhone screens, respect safe-area insets.
+- Use logical Tailwind utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) instead of left/right so RTL works.
+
+## Database
+- SQL migrations live in `supabase/migrations/` and are run manually in the Supabase SQL editor (in order: 0001, 0002).
+- Every table has RLS enabled with `user_id = auth.uid()` policies.
+
+## Features (status)
+1. Auth (Google + email) — done
+2. Photo/text logging — done: `/add` → "צילום / תיאור". Browser compresses + uploads to `food-photos/<uid>/`, `/api/analyze` sends it to Claude (`src/lib/ai.ts`, structured output), user edits items, then saves.
+3. Manual entry — done: Open Food Facts (search-a-licious API, Hebrew products) + USDA (Latin queries; `USDA_API_KEY` optional), barcode by typing digits, manual form, recent foods. Camera barcode scanning not done (no BarcodeDetector in iOS Safari).
+4. Daily dashboard + goals — done: `/` with `?d=` day navigation; goals + Mifflin-St Jeor calculator in `/settings`; `/progress` charts (calories, protein, weight) and workouts.
+5. AI coach — done: `/coach`, streamed from `/api/coach`; context = profile, goals, today's log, 14-day history, workouts. History in `coach_messages`.
+6. Integrations:
+   - Apple Health: iOS Shortcut POSTs to `/api/health` with `Authorization: Bearer <profiles.ingest_token>`; handled by the `ingest_health` SECURITY DEFINER function (no service-role key needed). Setup instructions are in `/settings`.
+   - Hevy: API key stored in `profiles.hevy_api_key`, synced server-side on demand (`syncHevy` in `src/app/actions.ts`).
+
+## Code map
+- `src/app/(app)/` — signed-in pages with the bottom nav; `src/app/actions.ts` — server actions (call `refresh()` after mutations; no data caching is used).
+- `src/lib/data.ts` — server-only data access (Supabase, RLS); `src/lib/dates.ts` — day math in the user's timezone (`profiles.timezone`), entries keyed by `food_entries.log_date`.
+- With `cacheComponents`, anything reading cookies/searchParams/`usePathname` must sit inside `<Suspense>`.
+
+## Commands
+- `npm run dev` — dev server (http://localhost:3000)
+- `npm run build` / `npm run lint`
