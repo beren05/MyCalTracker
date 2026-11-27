@@ -1,8 +1,5 @@
 @import "tailwindcss";
 
-/* `standalone:` = launched from the iOS home screen (no browser UI). */
-@custom-variant standalone (@media (display-mode: standalone));
-
 :root {
   color-scheme: light dark;
   /* Chrome is neutral; colour only ever means data:

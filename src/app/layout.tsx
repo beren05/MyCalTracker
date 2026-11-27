@@ -19,7 +19,11 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "MyCal",
-    statusBarStyle: "black-translucent",
+    // Not "black-translucent": in the home-screen app iOS then makes the page one
+    // status-bar height short, leaving an empty strip under the bottom nav.
+    // "default" keeps the page below the status bar, which iOS fills with the
+    // theme-color (matches the background in light and dark).
+    statusBarStyle: "default",
   },
 };
 
