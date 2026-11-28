@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useToast } from "@/components/toast";
 import { WeightForm } from "@/components/weight-form";
 
 /** Calendar button over a native date input: jump to any past day. */
@@ -39,6 +40,10 @@ export function WeightChip({
   weight: number | null;
 }) {
   const [open, setOpen] = useState(false);
+  // Shown at once on save; null = follow the server value again (e.g. after an error).
+  const [optimistic, setOptimistic] = useState<number | null>(null);
+  const toast = useToast();
+  const shownWeight = optimistic ?? weight;
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -62,7 +67,7 @@ export function WeightChip({
       <button
         type="button"
         aria-expanded={open}
-        aria-label={weight != null ? `משקל ${weight} ק"ג, עדכון` : "הוספת משקל"}
+        aria-label={shownWeight != null ? `משקל ${shownWeight} ק"ג, עדכון` : "הוספת משקל"}
         onClick={() => setOpen((o) => !o)}
         className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5"
       >
@@ -70,9 +75,9 @@ export function WeightChip({
           <rect x="3" y="4" width="18" height="16" rx="4" />
           <path d="M9 9.5a3 3 0 0 1 6 0M12 9.5l1.2-1.6" />
         </svg>
-        {weight != null ? (
+        {shownWeight != null ? (
           <>
-            <span className="font-num text-[15px] font-semibold tabular-nums">{weight}</span>
+            <span className="font-num text-[15px] font-semibold tabular-nums">{shownWeight}</span>
             <span className="text-xs text-muted">ק״ג</span>
           </>
         ) : (
@@ -82,7 +87,16 @@ export function WeightChip({
       {open && (
         <div className="pop absolute end-0 top-full z-30 mt-2 w-72 rounded-2xl border border-border bg-surface p-3 shadow-xl">
           <p className="mb-2 text-sm font-semibold">{isToday ? "משקל היום" : "משקל ביום זה"}</p>
-          <WeightForm date={date} isToday={isToday} defaultWeight={weight} />
+          <WeightForm
+            date={date}
+            isToday={isToday}
+            defaultWeight={shownWeight}
+            onOptimistic={(kg) => {
+              setOptimistic(kg);
+              if (kg != null) setOpen(false);
+              else toast("לא הצלחנו לשמור את המשקל. נסו שוב.", "error");
+            }}
+          />
         </div>
       )}
     </div>

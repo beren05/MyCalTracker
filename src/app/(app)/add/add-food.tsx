@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { addEntries } from "@/app/actions";
+import { useLayoutEffect, useState } from "react";
+import { usePendingEntries } from "@/components/pending-entries";
 import { useToast } from "@/components/toast";
-import { MEAL_LABELS, MEAL_SHORT, MEALS } from "@/lib/nutrition";
-import type { FoodEntry, Meal, NewEntry } from "@/lib/types";
+import { formatDayLong, isIsoDate } from "@/lib/dates";
+import { MEAL_LABELS, MEAL_SHORT, MEALS, mealForHour } from "@/lib/nutrition";
+import type { Meal, NewEntry } from "@/lib/types";
 import { AiTab } from "./ai-tab";
 import { SearchTab } from "./search-tab";
 import { ManualTab } from "./manual-tab";
@@ -39,48 +40,75 @@ export type SaveFn = (
   opts?: { stay?: boolean },
 ) => Promise<boolean>;
 
-export function AddFood({
-  date,
-  dayLabel,
-  backHref,
-  defaultMeal,
-  userId,
-  recent,
-}: {
-  date: string;
-  /** Set when logging to a past day. */
-  dayLabel: string | null;
-  backHref: string;
-  defaultMeal: Meal;
-  userId: string;
-  recent: FoodEntry[];
-}) {
+/** Today's date (YYYY-MM-DD) on this device. */
+function deviceToday() {
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+type Target = { date: string; today: string; meal: Meal };
+
+/** Where to log: `?d=` / `?meal=` from the address bar, else today and the meal for this hour. */
+function readTarget(): Target {
+  const params = new URLSearchParams(window.location.search);
+  const d = params.get("d");
+  const mealParam = params.get("meal");
+  const today = deviceToday();
+  return {
+    today,
+    date: isIsoDate(d) && d <= today ? d : today,
+    meal: MEALS.includes(mealParam as Meal) ? (mealParam as Meal) : mealForHour(new Date().getHours()),
+  };
+}
+
+/**
+ * The logger's entry point. It never suspends: the sheet and the text box render
+ * immediately. The target day/meal come from the URL and the device clock, read
+ * in a layout effect (after mount, before paint), so the prerendered HTML never
+ * has to guess them. Runs again when the kept-alive page is shown again.
+ */
+export function AddLogger() {
+  const [target, setTarget] = useState<Target | null>(null);
+  useLayoutEffect(() => {
+    // Reading browser-only state (URL, clock) right after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTarget(readTarget());
+  }, []);
+  return (
+    <AddFood
+      // Remount (fresh form) when the target day/meal changes between visits.
+      key={target ? `${target.date}|${target.meal}` : "pending"}
+      target={target}
+    />
+  );
+}
+
+function AddFood({ target }: { target: Target | null }) {
+  const date = target?.date ?? null;
+  const isPast = target != null && target.date !== target.today;
+  const dayLabel = isPast ? formatDayLong(target.date) : null;
+  const backHref = isPast ? `/?d=${target.date}` : "/";
   const router = useRouter();
   const [view, setView] = useState<View>("main");
-  const [meal, setMeal] = useState<Meal>(defaultMeal);
-  const [pending, startTransition] = useTransition();
+  const [meal, setMeal] = useState<Meal | null>(target?.meal ?? null);
   const toast = useToast();
+  const { add } = usePendingEntries();
+  // Saving is optimistic: entries appear in the diary at once and are saved in
+  // the background (PendingEntriesProvider handles retries and failures).
+  const pending = false;
 
-  const save: SaveFn = (entries, opts) =>
-    new Promise((resolve) => {
-      startTransition(async () => {
-        const result = await addEntries(
-          date,
-          entries.map((e) => ({ ...e, meal })),
-        );
-        if (result?.error) {
-          toast(result.error, "error");
-          return resolve(false);
-        }
-        toast(
-          entries.length === 1
-            ? `${entries[0].name} נוסף ל${MEAL_LABELS[meal]}`
-            : `${entries.length} פריטים נוספו ל${MEAL_LABELS[meal]}`,
-        );
-        if (!opts?.stay) router.push(backHref);
-        resolve(true);
-      });
-    });
+  const save: SaveFn = async (entries, opts) => {
+    // Before the first layout effect there is no target yet (not reachable by a tap).
+    const day = date ?? deviceToday();
+    const m = meal ?? mealForHour(new Date().getHours());
+    add(day, entries.map((e) => ({ ...e, meal: m })));
+    toast(
+      entries.length === 1
+        ? `${entries[0].name} נוסף ל${MEAL_LABELS[m]}`
+        : `${entries.length} פריטים נוספו ל${MEAL_LABELS[m]}`,
+    );
+    if (!opts?.stay) router.push(backHref);
+    return true;
+  };
 
   const secondaryTitle = SECONDARY.find((s) => s.id === view)?.label;
 
@@ -122,10 +150,9 @@ export function AddFood({
       {/* All views stay mounted so switching keeps their state. */}
       <div className={view === "main" ? "fade-in" : "hidden"}>
         <AiTab
-          userId={userId}
           save={save}
           saving={pending}
-          mealLabel={MEAL_LABELS[meal]}
+          mealLabel={MEAL_LABELS[meal ?? mealForHour(new Date().getHours())]}
           footer={
             <>
               {/* Right under the composer, so the non-AI ways in are always visible
@@ -143,7 +170,7 @@ export function AddFood({
                   </button>
                 ))}
               </div>
-              <RecentTab recent={recent} save={save} />
+              <RecentTab save={save} />
             </>
           }
         />

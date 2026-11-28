@@ -9,12 +9,24 @@ export function WeightForm({
   date,
   isToday,
   defaultWeight,
+  onOptimistic,
 }: {
   date: string;
   isToday: boolean;
   defaultWeight: number | null;
+  /** Called with the new weight before saving, and with null if the save fails. */
+  onOptimistic?: (kg: number | null) => void;
 }) {
-  const [state, action, pending] = useActionState(logWeight, undefined);
+  const [state, action, pending] = useActionState(
+    async (prev: Awaited<ReturnType<typeof logWeight>>, formData: FormData) => {
+      const kg = Number(String(formData.get("weight_kg") ?? "").replace(",", "."));
+      if (Number.isFinite(kg) && kg >= 20 && kg <= 400) onOptimistic?.(kg);
+      const result = await logWeight(prev, formData);
+      if (result?.error) onOptimistic?.(null);
+      return result;
+    },
+    undefined,
+  );
   return (
     <form action={action} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">

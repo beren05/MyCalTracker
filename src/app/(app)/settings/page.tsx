@@ -1,18 +1,22 @@
-import { headers } from "next/headers";
 import { Suspense } from "react";
 import { Card, Page, Skeleton } from "@/components/ui";
 import { getProfile, getUserEmail } from "@/lib/data";
 import { todayIn } from "@/lib/dates";
 import { signOut } from "@/app/login/actions";
-import { regenerateIngestToken } from "@/app/actions";
-import { ConfirmButton } from "@/components/confirm-button";
 import { ProfileForm } from "./profile-form";
-import { HealthSetup, HevyForm } from "./integrations";
+
+/**
+ * Deliberate legacy *full* prefetch (partialPrefetching: false + the bottom nav
+ * keeping tabs prefetched), so this page opens with its data. That trips the
+ * dev-only "dynamic data during prefetching" insight; `instant = false` opts this
+ * route out of that validation only, it doesn't change runtime behavior.
+ */
+export const instant = false;
 
 export default function SettingsPage() {
   return (
     <Page>
-      <h1 className="text-xl font-bold">הגדרות</h1>
+      <h1 className="font-display text-2xl font-medium">פרופיל</h1>
       <Suspense fallback={<><Skeleton className="h-96" /><Skeleton className="h-40" /></>}>
         <Settings />
       </Suspense>
@@ -21,33 +25,12 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-  const [profile, email, h] = await Promise.all([getProfile(), getUserEmail(), headers()]);
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  const healthUrl = `${proto}://${host}/api/health`;
+  const [profile, email] = await Promise.all([getProfile(), getUserEmail()]);
 
   return (
     <>
       <Card>
         <ProfileForm profile={profile} today={todayIn(profile.timezone)} />
-      </Card>
-
-      <Card className="flex flex-col gap-3">
-        <h2 className="font-semibold">Hevy</h2>
-        <HevyForm hasKey={Boolean(profile.hevy_api_key)} lastSync={profile.hevy_last_sync} />
-      </Card>
-
-      <Card className="flex flex-col gap-3">
-        <h2 className="font-semibold">Apple Health</h2>
-        <HealthSetup url={healthUrl} token={profile.ingest_token} />
-        <form action={regenerateIngestToken}>
-          <ConfirmButton
-            message="הטוקן הנוכחי יפסיק לעבוד. אחר כך מחקו את mycal-token.txt מתיקיית Shortcuts ב-iCloud Drive, וקיצור הדרך יבקש את הטוקן החדש. להמשיך?"
-            className="min-h-11 text-sm text-muted underline"
-          >
-            יצירת טוקן חדש (מבטל את הקודם)
-          </ConfirmButton>
-        </form>
       </Card>
 
       <Card className="flex items-center justify-between">

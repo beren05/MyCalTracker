@@ -28,6 +28,8 @@ const optNonNeg = z
   .transform((v) => (v === "" || v == null ? null : Number(v)));
 
 const EntrySchema = z.object({
+  /** Client-made id: makes saving idempotent (a retry or double tap can't duplicate). */
+  id: z.uuid().optional(),
   name: z.string().trim().min(1).max(200),
   serving_description: z.string().trim().max(200).nullish(),
   meal: z.enum(["breakfast", "lunch", "dinner", "snack"]),
@@ -84,50 +86,49 @@ export async function addEntries(
       eaten_at: logDate === today ? new Date().toISOString() : `${logDate}T12:00:00Z`,
     })),
   );
-  if (error) return { error: error.message };
+  // 23505 = duplicate key: an earlier attempt with the same client ids already saved them.
+  if (error && error.code !== "23505") return { error: "לא הצלחנו לשמור. בדקו את החיבור ונסו שוב." };
   invalidate();
   return { message: "נשמר" };
 }
 
-export async function updateEntry(
-  id: string,
-  _prev: ActionResult,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = EntrySchema.omit({
-    source: true,
-    photo_path: true,
-    ai_confidence: true,
-    sugar_g: true,
-    sodium_mg: true,
-  }).safeParse(
-    Object.fromEntries(formData),
-  );
-  if (!parsed.success) return { error: "בדוק/י את הערכים" };
-
+/** Saves edited values for one entry (no redirect: the UI already moved on). */
+export async function updateEntryValues(id: string, values: unknown): Promise<ActionResult> {
+  if (!z.uuid().safeParse(id).success) return { error: "פריט לא נמצא" };
+  const parsed = EntrySchema.pick({
+    name: true,
+    serving_description: true,
+    meal: true,
+    calories: true,
+    protein_g: true,
+    carbs_g: true,
+    fat_g: true,
+    fiber_g: true,
+  }).safeParse(values);
+  if (!parsed.success) return { error: "בדקו את הערכים" };
   const supabase = await createClient();
   const { error } = await supabase.from("food_entries").update(parsed.data).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: "לא הצלחנו לשמור את השינוי. נסו שוב." };
   invalidate();
-
-  const back = formData.get("back");
-  redirect(typeof back === "string" && back.startsWith("/") ? back : "/");
+  return undefined;
 }
 
-export async function deleteEntry(id: string, back?: string) {
+export async function deleteEntry(id: string, back?: string): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("food_entries")
     .delete()
     .eq("id", id)
     .select("photo_path")
     .maybeSingle();
+  if (error) return { error: "לא הצלחנו למחוק. נסו שוב." };
   if (data?.photo_path) {
     const path = data.photo_path;
     after(() => supabase.storage.from("food-photos").remove([path])); // don't block the UI
   }
   invalidate();
   if (back) redirect(back.startsWith("/") ? back : "/");
+  return undefined;
 }
 
 const optInt = z
@@ -353,4 +354,23 @@ export async function dismissCoachProposal(messageId: string, index: number): Pr
   proposals[index] = { ...proposal, status: "dismissed" };
   const { error } = await supabase.from("coach_messages").update({ proposals }).eq("id", messageId);
   return error ? { error: error.message } : undefined;
+}
+
+/** Sets the number of glasses of water for a day (today or a past day). */
+export async function setWater(date: string, glasses: number): Promise<ActionResult> {
+  const [userId, profile] = await Promise.all([getUserId(), getProfile()]);
+  const count = z.number().int().min(0).max(30).safeParse(glasses);
+  if (!count.success) return { error: "מספר כוסות לא תקין" };
+  const today = todayIn(profile.timezone);
+  const day = isIsoDate(date) && date <= today ? date : today;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("daily_water")
+    .upsert(
+      { user_id: userId, date: day, glasses: count.data, updated_at: new Date().toISOString() },
+      { onConflict: "user_id,date" },
+    );
+  if (error) return { error: "לא הצלחנו לשמור את השתייה. נסו שוב." };
+  invalidate();
+  return undefined;
 }

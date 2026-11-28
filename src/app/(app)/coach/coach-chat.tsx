@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNo
 import { useRouter } from "next/navigation";
 import type { CoachEvent } from "@/lib/coach-log";
 import type { CoachMessage, FoodProposal } from "@/lib/types";
+import { Composer, draft } from "./composer";
 import { ProposalCard } from "./proposal-card";
 
 const SUGGESTIONS = [
@@ -19,32 +20,84 @@ type Msg = Pick<CoachMessage, "role" | "content" | "proposals"> & {
   id: string;
   /** Saved message id, needed to confirm its cards (null until the reply is saved). */
   dbId: string | null;
+  /** A user message that never reached the server; kept so it can be resent. */
+  failed?: boolean;
 };
+
+/** No response headers within this time: treat the send as failed (offer resend). */
+const CONNECT_TIMEOUT_MS = 30_000;
 
 export function CoachChat({ initial }: { initial: CoachMessage[] }) {
   const [messages, setMessages] = useState<Msg[]>(() =>
     initial.map((m) => ({ ...m, proposals: m.proposals ?? [], dbId: m.id })),
   );
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => draft.value); // text typed while loading carries over
   const [streaming, setStreaming] = useState(false);
+  const inFlight = useRef(false); // blocks a double send before state updates land
   const router = useRouter();
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** True while the user is at (or near) the bottom: new content keeps them there. */
+  const stick = useRef(true);
+  const scrollerRef = useRef<HTMLElement | null>(null);
 
+  const toBottom = () => {
+    const s = scrollerRef.current;
+    if (s) s.scrollTop = s.scrollHeight;
+  };
+
+  // Stick to the bottom. The chat scrolls inside the app shell's content area
+  // (not the window), so find that element and pin it instantly whenever the
+  // conversation grows (new message, streamed text, cards) or the area shrinks
+  // (keyboard opening) — unless the user scrolled up to read. Runs again each
+  // time the tab is shown, since hidden pages are kept alive between visits.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    const root = rootRef.current;
+    if (!root) return;
+    let scroller: HTMLElement | null = root.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller) return;
+    scrollerRef.current = scroller;
+    const s = scroller;
+    const pin = () => {
+      if (stick.current) s.scrollTop = s.scrollHeight;
+    };
+    stick.current = true;
+    pin();
+    const raf = requestAnimationFrame(pin); // after fonts/markdown settle
+    const onScroll = () => {
+      stick.current = s.scrollHeight - s.scrollTop - s.clientHeight < 120;
+    };
+    s.addEventListener("scroll", onScroll, { passive: true });
+    const ro = new ResizeObserver(pin);
+    ro.observe(root);
+    ro.observe(s);
+    return () => {
+      cancelAnimationFrame(raf);
+      s.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+    };
+  }, []);
 
   async function send(text: string) {
     const message = text.trim();
-    if (!message || streaming) return;
+    if (!message || inFlight.current) return;
+    inFlight.current = true;
+    stick.current = true; // sending always brings the conversation back into view
     setInput("");
+    draft.value = "";
     setStreaming(true);
+    const userId = `u-${Date.now()}`;
     const assistantId = `a-${Date.now()}`;
     setMessages((m) => [
-      ...m,
-      { id: `u-${Date.now()}`, role: "user", content: message, proposals: [], dbId: null },
+      ...m.filter((x) => !(x.failed && x.content === message)),
+      { id: userId, role: "user", content: message, proposals: [], dbId: null },
       { id: assistantId, role: "assistant", content: "", proposals: [], dbId: null },
     ]);
+    // Never reached the server: drop the empty reply, keep the message for a resend.
+    const failSend = () =>
+      setMessages((m) =>
+        m.filter((x) => x.id !== assistantId).map((x) => (x.id === userId ? { ...x, failed: true } : x)),
+      );
     const patch = (fn: (x: Msg) => Msg) =>
       setMessages((m) => m.map((x) => (x.id === assistantId ? fn(x) : x)));
     const append = (chunk: string) => patch((x) => ({ ...x, content: x.content + chunk }));
@@ -55,17 +108,29 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
       else if (event.type === "done") patch((x) => ({ ...x, dbId: event.id }));
     };
 
+    let reached = false;
+    let ok = false;
+    const ctrl = new AbortController();
+    const connectTimer = setTimeout(() => ctrl.abort(), CONNECT_TIMEOUT_MS);
     try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("offline");
       const res = await fetch("/api/coach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
+        signal: ctrl.signal,
       });
-      if (!res.ok || !res.body) {
-        const json = await res.json().catch(() => ({}));
-        append(`⚠️ ${json.error ?? "שגיאה"}`);
+      clearTimeout(connectTimer);
+      if (res.status === 401) {
+        failSend();
+        router.push("/login");
         return;
       }
+      if (!res.ok || !res.body) {
+        failSend();
+        return;
+      }
+      reached = true;
       // Newline-delimited JSON events: text chunks, food cards, then "done".
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -81,21 +146,25 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
           if (line) handle(JSON.parse(line) as CoachEvent);
         }
       }
+      ok = true;
     } catch {
-      append("\n\n⚠️ החיבור נקטע, נסה/י שוב.");
+      clearTimeout(connectTimer);
+      if (reached) append("\n\n⚠️ החיבור נקטע באמצע התשובה. אפשר לשאול שוב.");
+      else failSend();
     } finally {
+      inFlight.current = false;
       setStreaming(false);
       // New messages are in the DB now; drop the client-cached coach page.
-      router.refresh();
+      if (ok || reached) router.refresh();
     }
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
+    <div ref={rootRef} className="flex flex-1 flex-col gap-3">
       {messages.length === 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted">
-            המאמן רואה את היעדים שלך, מה אכלת, משקל, צעדים ואימונים מהשבועיים האחרונים.
+            מילו רואה את היעדים שלך, מה אכלת, המשקל והפעילות מהשבועיים האחרונים, ויכול גם לרשום ארוחות בשבילך.
           </p>
           {SUGGESTIONS.map((s, i) => (
             <button
@@ -118,7 +187,7 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
               <div
                 className={`rise max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${
                   m.role === "user"
-                    ? "self-start rounded-ss-md bg-accent text-accent-foreground"
+                    ? `self-start rounded-ss-md bg-accent text-accent-foreground ${m.failed ? "opacity-60" : ""}`
                     : "self-end rounded-se-md border border-border bg-surface"
                 }`}
               >
@@ -137,47 +206,46 @@ export function CoachChat({ initial }: { initial: CoachMessage[] }) {
                 )}
               </div>
             )}
+            {m.failed && (
+              <p role="alert" className="-mt-1 flex items-center gap-2 self-start text-sm text-danger">
+                לא נשלח.
+                <button
+                  type="button"
+                  onClick={() => send(m.content)}
+                  className="min-h-11 px-1 font-semibold text-accent underline underline-offset-4"
+                >
+                  לשלוח שוב
+                </button>
+              </p>
+            )}
             {m.proposals.map((p, i) => (
               <ProposalCard key={i} messageId={m.dbId} index={i} proposal={p} />
             ))}
           </Fragment>
         ))}
-        <div ref={bottomRef} />
       </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(input);
+      <Composer
+        value={input}
+        onChange={(v) => {
+          draft.value = v;
+          setInput(v);
         }}
-        className="sticky bottom-0 mt-auto flex gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm transition-colors focus-within:border-foreground"
-      >
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onFocus={() =>
-            // Wait for the keyboard animation, then keep the latest message in view.
-            setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 350)
+        onSubmit={() => void send(input)}
+        onFocus={() => {
+          // The keyboard shrinks the scroll area; the resize observer keeps the
+          // bottom in view. Re-attach first in case the user had scrolled up.
+          stick.current = true;
+          toBottom();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void send(input);
           }
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void send(input);
-            }
-          }}
-          rows={1}
-          enterKeyHint="send"
-          aria-label="הודעה למאמן"
-          placeholder="שאל/י את המאמן…"
-          className="max-h-32 flex-1 resize-none bg-transparent px-2 py-2 outline-none"
-        />
-        <button
-          disabled={streaming || !input.trim()}
-          className="h-11 shrink-0 self-end rounded-xl bg-accent px-4 font-semibold text-accent-foreground transition-opacity disabled:opacity-40"
-        >
-          שליחה
-        </button>
-      </form>
+        }}
+        canSend={!streaming && !!input.trim()}
+      />
     </div>
   );
 }

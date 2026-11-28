@@ -4,14 +4,27 @@ import { useState, type CSSProperties } from "react";
 import { round } from "@/lib/nutrition";
 import type { FoodEntry } from "@/lib/types";
 import type { SaveFn } from "./add-food";
+import { useRecentFoods } from "./use-recent-foods";
 
 const INITIAL = 5;
 
 /** "Again?": one tap re-logs a recent food without leaving the sheet. */
-export function RecentTab({ recent, save }: { recent: FoodEntry[]; save: SaveFn }) {
+export function RecentTab({ save }: { save: SaveFn }) {
+  const loaded = useRecentFoods();
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [all, setAll] = useState(false);
 
+  // First visit on this device: a quiet placeholder while the list loads.
+  if (loaded == null)
+    return (
+      <div aria-hidden className="flex flex-col gap-2">
+        <div className="skeleton h-4 w-24 rounded-md" />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="skeleton h-14 rounded-xl" />
+        ))}
+      </div>
+    );
+  const recent = loaded;
   if (recent.length === 0) return null;
   const shown = all ? recent : recent.slice(0, INITIAL);
 

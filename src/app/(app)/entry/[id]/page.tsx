@@ -6,6 +6,14 @@ import { getEntry } from "@/lib/data";
 import { formatDayLong } from "@/lib/dates";
 import { EditEntryForm } from "./edit-form";
 
+/**
+ * Deliberate legacy *full* prefetch (partialPrefetching: false + the bottom nav
+ * keeping tabs prefetched), so this page opens with its data. That trips the
+ * dev-only "dynamic data during prefetching" insight; `instant = false` opts this
+ * route out of that validation only, it doesn't change runtime behavior.
+ */
+export const instant = false;
+
 export default function EntryPage({ params, searchParams }: PageProps<"/entry/[id]">) {
   return (
     <Page>

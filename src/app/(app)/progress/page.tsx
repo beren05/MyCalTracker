@@ -7,7 +7,14 @@ import { getHistory, getWorkouts, loadDay } from "@/lib/data";
 import { addDays, formatDayShort } from "@/lib/dates";
 import { round } from "@/lib/nutrition";
 import { WeightForm } from "@/components/weight-form";
-import { HevySyncButton } from "./progress-forms";
+
+/**
+ * Deliberate legacy *full* prefetch (partialPrefetching: false + the bottom nav
+ * keeping tabs prefetched), so this page opens with its data. That trips the
+ * dev-only "dynamic data during prefetching" insight; `instant = false` opts this
+ * route out of that validation only, it doesn't change runtime behavior.
+ */
+export const instant = false;
 
 const RANGES = [7, 30, 90] as const;
 
@@ -97,17 +104,10 @@ async function Progress({ searchParams }: Pick<PageProps<"/progress">, "searchPa
         <WeightForm date={today} isToday defaultWeight={profile.weight_kg} />
       </Card>
 
+      {/* Workouts synced earlier (Hevy / Apple Health linking is paused). */}
+      {workouts.length > 0 && (
       <Card i={7} className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">אימונים ({workouts.length})</h2>
-          {profile.hevy_api_key && <HevySyncButton />}
-        </div>
-        {workouts.length === 0 && (
-          <p className="text-sm text-muted">
-            אין אימונים בטווח. אפשר לחבר את Hevy או את Apple Health ב
-            <Link href="/settings" className="underline underline-offset-2">הגדרות</Link>.
-          </p>
-        )}
+        <h2 className="font-semibold">אימונים ({workouts.length})</h2>
         {workouts.map((w) => (
           <div key={w.id} className="flex items-center justify-between border-t border-border pt-2 text-sm">
             <div>
@@ -128,6 +128,7 @@ async function Progress({ searchParams }: Pick<PageProps<"/progress">, "searchPa
           </div>
         ))}
       </Card>
+      )}
 
       <details className="rounded-2xl border border-border bg-surface p-4 text-sm">
         <summary className="font-semibold">טבלת נתונים</summary>

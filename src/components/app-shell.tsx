@@ -54,7 +54,8 @@ export function AppShell({ children, nav }: { children: ReactNode; nav: ReactNod
           : { bottom: 0 }
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+      {/* overflow-x-hidden: nothing may make the page scroll sideways. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain">
         {children}
       </div>
       <div className="shrink-0 group-data-[keyboard=true]/shell:hidden">{nav}</div>

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell";
 import { BottomNav, BottomNavShell } from "@/components/bottom-nav";
 import { NavProgress } from "@/components/nav-progress";
+import { PendingEntriesProvider } from "@/components/pending-entries";
 import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { ToastProvider } from "@/components/toast";
 
@@ -13,6 +14,8 @@ import { ToastProvider } from "@/components/toast";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <ToastProvider>
+      {/* Optimistic diary: unsaved adds/edits/deletes, shared across pages. */}
+      <PendingEntriesProvider>
       <Suspense>
         <NavProgress />
       </Suspense>
@@ -26,6 +29,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       >
         {children}
       </AppShell>
+      </PendingEntriesProvider>
     </ToastProvider>
   );
 }

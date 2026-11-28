@@ -3,13 +3,14 @@ import { Suspense, type CSSProperties, type ReactNode } from "react";
 export const inputClass =
   "h-11 w-full rounded-xl border border-input bg-background px-3 outline-none focus:border-accent";
 export const buttonClass =
-  "h-12 rounded-xl bg-accent px-4 font-semibold text-accent-foreground disabled:opacity-60";
+  "h-12 rounded-full bg-accent px-5 font-semibold text-accent-foreground disabled:opacity-50";
 export const secondaryButtonClass =
-  "h-11 rounded-xl border border-border bg-surface px-4 font-medium disabled:opacity-60";
+  "h-11 rounded-full border border-border bg-surface px-5 font-medium disabled:opacity-50";
 
-export function Page({ children }: { children: ReactNode }) {
+/** `flush`: no bottom padding (pages with their own docked bottom bar, like the chat). */
+export function Page({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-4 pb-8">
+    <main className={`mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-4 ${flush ? "pb-0" : "pb-8"}`}>
       {children}
     </main>
   );

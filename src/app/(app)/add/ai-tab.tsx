@@ -103,13 +103,11 @@ function confidenceLabel(c: number) {
 }
 
 export function AiTab({
-  userId,
   save,
   saving,
   mealLabel,
   footer,
 }: {
-  userId: string;
   save: SaveFn;
   saving: boolean;
   /** e.g. "ארוחת ערב", for the save button. */
@@ -145,8 +143,13 @@ export function AiTab({
       if (file && !path) {
         setBusy("upload");
         const blob = await compressImage(file);
-        path = `${userId}/${crypto.randomUUID()}.jpg`;
-        const { error: upErr } = await createClient()
+        // The user id comes from the local session (no server round trip to open the logger).
+        const supabase = createClient();
+        const { data: auth } = await supabase.auth.getSession();
+        const uid = auth.session?.user.id;
+        if (!uid) throw new Error("ההתחברות פגה. התחברו מחדש ונסו שוב.");
+        path = `${uid}/${crypto.randomUUID()}.jpg`;
+        const { error: upErr } = await supabase
           .storage.from("food-photos")
           .upload(path, blob, { contentType: "image/jpeg" });
         if (upErr) throw new Error(`העלאה נכשלה: ${upErr.message}`);

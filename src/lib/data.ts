@@ -129,6 +129,21 @@ export async function getMetrics(date: string): Promise<DailyMetrics | null> {
   return data as DailyMetrics | null;
 }
 
+/**
+ * Glasses of water logged for `date`. `available: false` when the table isn't
+ * there yet (migration 0004 not run), so the UI can say so instead of failing.
+ */
+export async function getWater(date: string): Promise<{ glasses: number; available: boolean }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("daily_water")
+    .select("glasses")
+    .eq("date", date)
+    .maybeSingle();
+  if (error) return { glasses: 0, available: false };
+  return { glasses: data?.glasses ?? 0, available: true };
+}
+
 export async function getWorkouts(from: string, to: string): Promise<Workout[]> {
   const supabase = await createClient();
   const { data, error } = await supabase

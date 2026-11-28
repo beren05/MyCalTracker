@@ -2,40 +2,49 @@
 
 :root {
   color-scheme: light dark;
-  /* Chrome is neutral; colour only ever means data:
-     --cal = calories (amber), --pro = protein (blue), --ok = goal reached. */
-  --background: #f6f5f2;
+  /* Calm, natural palette (Headspace × Brilliant brief). Neutral surfaces;
+     forest is the one strong accent; sage/peach are quiet fills, never text. */
+  --background: #f8f7f2; /* warm ivory */
   --surface: #ffffff;
-  --surface-2: #eeede8;
-  --foreground: #16171a;
-  --muted: #5c5e66;
-  --border: #e4e2dc;
-  /* Form-control outlines: stronger than card borders so inputs read as inputs. */
-  --input-border: #aeaca5;
-  /* Primary controls are ink-on-paper (black in light, white in dark). */
-  --accent: #16171a;
+  --surface-2: #e8e6de; /* stone: quiet fills, tracks */
+  --foreground: #292e2b; /* charcoal */
+  --muted: #63675f; /* secondary text, 5.4:1 on ivory (brief's #92968F is only 2.8:1) */
+  --faint: #92968f; /* decorative strokes / disabled only, never body text */
+  --border: #e8e6de;
+  --input-border: #c9c7be;
+  --accent: #315c49; /* forest: primary actions, active states */
   --accent-foreground: #ffffff;
-  --cal: #b45309;
-  --pro: #1d4ed8;
-  --ok: #15803d;
-  --danger: #dc2626;
+  --sage: #a8b9a5;
+  --peach: #e8c9b5; /* sparingly: insight + Milo's cheeks */
+  /* Data: same family, different lightness (labels always carry the meaning). */
+  --cal: #315c49;
+  --pro: #315c49;
+  --carb: #8e9b70;
+  --fat: #a0705a;
+  --ok: #315c49;
+  --danger: #9a4f3a; /* "over", calm brick, not alarm red */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0e0f12;
-    --surface: #181a1f;
-    --surface-2: #23262c;
-    --foreground: #f3f4f6;
-    --muted: #a1a4ad;
-    --border: #2b2e35;
-    --input-border: #565662;
-    --accent: #f3f4f6;
-    --accent-foreground: #0e0f12;
-    --cal: #fbbf24;
-    --pro: #60a5fa;
-    --ok: #4ade80;
-    --danger: #f87171;
+    --background: #141715;
+    --surface: #1d211e;
+    --surface-2: #262b27;
+    --foreground: #f1f0ea;
+    --muted: #a5aaa3;
+    --faint: #6d736c;
+    --border: #2c322e;
+    --input-border: #4a514b;
+    --accent: #8db59e;
+    --accent-foreground: #141715;
+    --sage: #4f6352;
+    --peach: #7d6252;
+    --cal: #8db59e;
+    --pro: #8db59e;
+    --carb: #b8c29a;
+    --fat: #d2a48c;
+    --ok: #8db59e;
+    --danger: #e39a84;
   }
 }
 
@@ -45,17 +54,23 @@
   --color-surface-2: var(--surface-2);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-border: var(--border);
   --color-input: var(--input-border);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-sage: var(--sage);
+  --color-peach: var(--peach);
   --color-cal: var(--cal);
   --color-pro: var(--pro);
+  --color-carb: var(--carb);
+  --color-fat: var(--fat);
   --color-ok: var(--ok);
   --color-danger: var(--danger);
-  --font-sans: var(--font-heebo);
-  /* Big numbers: Rubik, fixed-width digits so counters don't jitter. */
-  --font-num: var(--font-rubik), var(--font-heebo);
+  /* Assistant for reading; Rubik (rounded, warm) for headings and numbers. */
+  --font-sans: var(--font-assistant), var(--font-rubik);
+  --font-display: var(--font-rubik), var(--font-assistant);
+  --font-num: var(--font-rubik), var(--font-assistant);
 }
 
 /* Keyboard / switch-control focus. In a layer so utilities (e.g. outline-none) can still override. */
@@ -168,7 +183,7 @@ a:active {
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(28px); }
 }
-.sheet-in { animation: sheet-in 360ms var(--ease-out) both; }
+.sheet-in { animation: sheet-in 240ms var(--ease-out) both; }
 
 .toast-in { animation: toast-in 420ms var(--ease-spring) both; }
 .toast-out { animation: toast-out 280ms ease-in both; }
@@ -227,4 +242,18 @@ a:active {
   .skeleton, .typing-dot { animation: none; }
   .grow-x, .ring-fill { transition: none; }
   html { scroll-behavior: auto; }
+}
+
+/* Milo blinks now and then (src/components/milo.tsx). Nothing else moves on its own. */
+@keyframes milo-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+.milo-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: milo-blink 6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .milo-blink { animation: none; }
 }
