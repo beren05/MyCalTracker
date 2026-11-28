@@ -19,7 +19,7 @@ Personal calorie / macro tracker (single user: the owner). Web app (PWA) used ma
 - Use logical Tailwind utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) instead of left/right so RTL works.
 
 ## Database
-- SQL migrations live in `supabase/migrations/` and are run manually in the Supabase SQL editor (in order: 0001 … 0004).
+- SQL migrations live in `supabase/migrations/` and are run manually in the Supabase SQL editor (in order: 0001 … 0005).
 - Every table has RLS enabled with `user_id = auth.uid()` policies.
 
 ## Features (status)
@@ -34,6 +34,8 @@ Personal calorie / macro tracker (single user: the owner). Web app (PWA) used ma
 
 7. Navigation: 5 tabs — בית `/`, אוכל `/add`, צ׳אט `/coach` (Milo), התקדמות `/progress`, פרופיל `/settings`. Home: day ring (tap cycles left / eaten / macro split), tappable macro cards, water tracker (`daily_water`), meal timeline. (A Learn/lessons tab existed briefly and was removed.)
 8. Optimistic UI: food adds/edits/deletes go through `PendingEntriesProvider` (`src/components/pending-entries.tsx`): shown at once, saved in the background with client-made UUIDs (`addEntries` treats a duplicate key as already saved), reconciled by id when fresh server data arrives, rolled back or kept with a retry on failure; unsaved adds persist in localStorage. Delete has a 4.5 s undo before the server call. Water debounces to one latest-wins save. Chat keeps unsent messages with "לשלוח שוב".
+
+9. Onboarding — `/onboarding` (outside the tab layout), 9 steps in `src/app/onboarding/wizard.tsx`; schema + cookie in `src/lib/onboarding.ts`. State on `profiles` (migration 0005: `onboarding_completed`, `_completed_at`, `profile_setup_version`, resume `onboarding_step`/`onboarding_draft`, diet/allergies/meal prefs). `src/lib/supabase/proxy.ts` redirects signed-in users with `onboarding_completed = false` to `/onboarding` (DB is the truth; cookie `mc_onboarded` = user id caches "done"; lookup errors never block). `completeOnboarding` marks done only after the update succeeds; `?mode=edit` (Profile → "עריכת הפרטים האישיים") reuses the wizard without resetting completion. `suggestGoals` guardrails: sex optional (neutral constant), no deficit under 18, loss = min(15%, 500 kcal) and never below BMR, null when age/height/weight missing.
 
 ## Code map
 - `src/app/(app)/` — signed-in pages with the bottom nav; `src/app/actions.ts` — server actions (call `refresh()` after mutations; no data caching is used).

@@ -1,7 +1,7 @@
 import "server-only";
 import { getEntries, getHistory, getWorkouts, loadDay } from "@/lib/data";
 import { addDays, ageFrom, formatTime } from "@/lib/dates";
-import { MEAL_LABELS, round, suggestGoals } from "@/lib/nutrition";
+import { ALLERGY_OPTIONS, DIET_OPTIONS, MEAL_LABELS, round, suggestGoals } from "@/lib/nutrition";
 
 /**
  * Everything the coach knows about the user, as Hebrew text for the system
@@ -28,6 +28,15 @@ export async function buildCoachContext(): Promise<{ context: string; today: str
     `## פרופיל\nשם: ${profile.display_name ?? "-"} | מין: ${profile.sex === "male" ? "זכר" : profile.sex === "female" ? "נקבה" : "-"} | גיל: ${age ?? "-"} | גובה: ${profile.height_cm ?? "-"} ס"מ | משקל: ${profile.weight_kg ?? "-"} ק"ג | רמת פעילות: ${profile.activity_level ?? "-"} | מטרה: ${profile.goal_type ?? "-"}` +
       (suggested ? ` | TDEE משוער: ${suggested.tdee}` : ""),
   );
+  const diet = [
+    profile.diet_preferences?.length ? `סגנון: ${profile.diet_preferences.map((id) => DIET_OPTIONS.find((o) => o.id === id)?.label ?? id).join(", ")}` : null,
+    profile.allergies?.length ? `אלרגיות (חובה להימנע): ${profile.allergies.map((id) => ALLERGY_OPTIONS.find((o) => o.id === id)?.label ?? id).join(", ")}` : null,
+    profile.avoided_foods ? `לא אוכל/ת: ${profile.avoided_foods}` : null,
+    profile.liked_foods ? `אוהב/ת: ${profile.liked_foods}` : null,
+    profile.meals_per_day ? `ארוחות ביום: ${profile.meals_per_day}` : null,
+  ].filter(Boolean);
+  if (diet.length) lines.push(`## העדפות תזונה
+${diet.join(" | ")}`);
   lines.push(
     `## יעדים יומיים\nקלוריות ${profile.goal_calories ?? "-"} | חלבון ${profile.goal_protein_g ?? "-"}ג | פחמימות ${profile.goal_carbs_g ?? "-"}ג | שומן ${profile.goal_fat_g ?? "-"}ג | סיבים ${profile.goal_fiber_g ?? "-"}ג`,
   );

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronLeft, UserRoundPen } from "lucide-react";
 import { Suspense } from "react";
 import { Card, Page, Skeleton } from "@/components/ui";
 import { getProfile, getUserEmail } from "@/lib/data";
@@ -29,6 +31,18 @@ async function Settings() {
 
   return (
     <>
+      <Link
+        href="/onboarding?mode=edit"
+        className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 transition-colors active:bg-surface-2"
+      >
+        <UserRoundPen size={22} className="shrink-0 text-accent" aria-hidden />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[16px] font-medium">עריכת הפרטים האישיים</span>
+          <span className="text-sm text-muted">שם, גיל, גובה ומשקל, מטרה, פעילות, העדפות תזונה ויעדים</span>
+        </span>
+        <ChevronLeft size={18} className="shrink-0 text-faint" aria-hidden />
+      </Link>
+
       <Card>
         <ProfileForm profile={profile} today={todayIn(profile.timezone)} />
       </Card>

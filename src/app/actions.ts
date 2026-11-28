@@ -10,6 +10,7 @@ import { DEFAULT_TZ, getProfile, getUserId, TZ_COOKIE } from "@/lib/data";
 import { addDays, isIsoDate, todayIn } from "@/lib/dates";
 import { fetchHevyWorkouts, HevyError } from "@/lib/hevy";
 import { ProposalItemSchema } from "@/lib/coach-log";
+import { ONBOARDING_COOKIE, OnboardingSchema, PROFILE_SETUP_VERSION, ageOn } from "@/lib/onboarding";
 import type { FoodProposal } from "@/lib/types";
 
 export type ActionResult = { error?: string; message?: string } | undefined;
@@ -147,7 +148,7 @@ const ProfileSchema = z.object({
   height_cm: optNum,
   weight_kg: optNum,
   activity_level: optEnum(["sedentary", "light", "moderate", "active", "very_active"]),
-  goal_type: optEnum(["lose", "maintain", "gain"]),
+  goal_type: optEnum(["lose", "maintain", "gain", "habits", "track"]),
   goal_calories: optInt,
   goal_protein_g: optInt,
   goal_carbs_g: optInt,
@@ -373,4 +374,74 @@ export async function setWater(date: string, glasses: number): Promise<ActionRes
   if (error) return { error: "לא הצלחנו לשמור את השתייה. נסו שוב." };
   invalidate();
   return undefined;
+}
+
+/**
+ * Autosaves the wizard's progress (step + answers so far) so an interrupted
+ * onboarding resumes where it stopped. Best effort: the answers also stay in
+ * the browser until completion.
+ */
+export async function saveOnboardingDraft(step: number, draft: unknown): Promise<ActionResult> {
+  const s = z.number().int().min(0).max(20).safeParse(step);
+  const size = JSON.stringify(draft ?? null).length;
+  if (!s.success || size > 20_000) return { error: "לא נשמר" };
+  const userId = await getUserId();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ onboarding_step: s.data, onboarding_draft: draft ?? null })
+    .eq("id", userId)
+    .eq("onboarding_completed", false); // never touch a completed profile's state
+  return error ? { error: "לא הצלחנו לשמור את ההתקדמות" } : undefined;
+}
+
+/**
+ * Saves the onboarding answers to the profile and marks onboarding complete,
+ * in one update. Used for first-time onboarding and for later edits (which
+ * keep the profile marked complete). Only reports success once the database
+ * confirmed the write.
+ */
+export async function completeOnboarding(data: unknown): Promise<ActionResult> {
+  const parsed = OnboardingSchema.safeParse(data);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "בדקו את הפרטים ונסו שוב" };
+  }
+  const d = parsed.data;
+  const age = ageOn(d.birth_date);
+  if (age < 13 || age > 110) return { error: "בדקו את תאריך הלידה" };
+
+  const [userId, profile] = await Promise.all([getUserId(), getProfile()]);
+  const supabase = await createClient();
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      ...d,
+      onboarding_completed: true,
+      onboarding_completed_at: profile.onboarding_completed_at ?? now,
+      profile_setup_version: PROFILE_SETUP_VERSION,
+      onboarding_step: 0,
+      onboarding_draft: null,
+      updated_at: now,
+    })
+    .eq("id", userId);
+  if (error) return { error: "לא הצלחנו לשמור את הפרופיל. הפרטים שמורים כאן, נסו שוב." };
+
+  // Today's weight in the daily log too (weight chart).
+  await supabase
+    .from("daily_metrics")
+    .upsert(
+      { user_id: userId, date: todayIn(profile.timezone), weight_kg: d.weight_kg, updated_at: now },
+      { onConflict: "user_id,date" },
+    );
+
+  // Value = user id, so another account signing in on this device is checked again.
+  (await cookies()).set(ONBOARDING_COOKIE, userId, {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 400,
+    sameSite: "lax",
+    httpOnly: true,
+  });
+  invalidate();
+  return { message: "נשמר" };
 }

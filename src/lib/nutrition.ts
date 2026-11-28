@@ -24,10 +24,47 @@ export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
 };
 
 export const GOAL_LABELS: Record<GoalType, string> = {
-  lose: "ירידה במשקל",
-  maintain: "שמירה",
-  gain: "עלייה במסה",
+  maintain: "לשמור על המשקל",
+  lose: "לרדת במשקל",
+  gain: "לעלות במשקל",
+  habits: "לשפר הרגלי תזונה",
+  track: "לעקוב אחרי התזונה",
 };
+
+/** Lifestyle preferences (not medical). Allergies are a separate list. */
+export const DIET_OPTIONS = [
+  { id: "none", label: "ללא הגבלות מיוחדות" },
+  { id: "vegetarian", label: "צמחוני" },
+  { id: "vegan", label: "טבעוני" },
+  { id: "gluten_free", label: "ללא גלוטן" },
+  { id: "kosher", label: "כשר" },
+  { id: "low_lactose", label: "דל לקטוז" },
+] as const;
+
+export const ALLERGY_OPTIONS = [
+  { id: "peanuts", label: "בוטנים" },
+  { id: "tree_nuts", label: "אגוזים" },
+  { id: "sesame", label: "שומשום" },
+  { id: "milk", label: "חלב" },
+  { id: "eggs", label: "ביצים" },
+  { id: "soy", label: "סויה" },
+  { id: "fish", label: "דגים" },
+  { id: "shellfish", label: "פירות ים" },
+  { id: "wheat", label: "חיטה" },
+] as const;
+
+export const MEAL_PATTERN_LABELS = {
+  three_meals: "3 ארוחות",
+  meals_and_snacks: "ארוחות ונשנושים",
+  small_frequent: "הרבה ארוחות קטנות",
+  flexible: "גמיש, משתנה מיום ליום",
+} as const;
+
+/** Rough daily water guidance: ~33 ml per kg, in 250 ml glasses (6–14). */
+export function waterGlasses(weightKg: number | null) {
+  if (!weightKg) return 8;
+  return Math.min(14, Math.max(6, Math.round((weightKg * 33) / 250)));
+}
 
 const ACTIVITY_FACTOR: Record<ActivityLevel, number> = {
   sedentary: 1.2,
@@ -88,7 +125,17 @@ export type SuggestedGoals = {
   tdee: number;
 };
 
-/** Mifflin-St Jeor BMR × activity factor, adjusted for the goal. */
+/**
+ * Estimated daily targets: Mifflin-St Jeor BMR × activity factor, adjusted for
+ * the goal. Estimates, not medical advice. Guardrails:
+ * - Needs age, height and weight; returns null otherwise (no guessing).
+ * - Biological sex is optional: without it the formula's two constants are
+ *   averaged (a neutral estimate).
+ * - Under 18: never a calorie deficit.
+ * - Weight loss: a moderate deficit (15% of TDEE, at most 500 kcal) and never
+ *   below the estimated resting energy (BMR).
+ * - "habits" / "track": maintenance energy.
+ */
 export function suggestGoals(input: {
   sex: Profile["sex"];
   age: number | null;
@@ -98,17 +145,19 @@ export function suggestGoals(input: {
   goal_type: GoalType | null;
 }): SuggestedGoals | null {
   const { sex, age, height_cm, weight_kg } = input;
-  if (!sex || !age || !height_cm || !weight_kg) return null;
+  if (!age || !height_cm || !weight_kg) return null;
 
-  const bmr =
-    10 * weight_kg + 6.25 * height_cm - 5 * age + (sex === "male" ? 5 : -161);
+  const sexConstant = sex === "male" ? 5 : sex === "female" ? -161 : -78;
+  const bmr = 10 * weight_kg + 6.25 * height_cm - 5 * age + sexConstant;
   const tdee = bmr * ACTIVITY_FACTOR[input.activity_level ?? "light"];
-  const goal = input.goal_type ?? "maintain";
+  let goal = input.goal_type ?? "maintain";
+  if (age < 18 && goal === "lose") goal = "maintain";
+  const deficit = Math.min(500, tdee * 0.15);
   const calories = Math.round(
-    goal === "lose" ? tdee - 500 : goal === "gain" ? tdee + 300 : tdee,
+    goal === "lose" ? Math.max(bmr, tdee - deficit) : goal === "gain" ? tdee + 300 : tdee,
   );
 
-  const protein_g = Math.round(weight_kg * (goal === "maintain" ? 1.6 : 2));
+  const protein_g = Math.round(weight_kg * (goal === "lose" || goal === "gain" ? 2 : 1.6));
   const fat_g = Math.round((calories * 0.27) / 9);
   const carbs_g = Math.max(
     0,

@@ -1,6 +1,8 @@
 export type Meal = "breakfast" | "lunch" | "dinner" | "snack";
 export type EntrySource = "photo" | "manual" | "database" | "barcode";
-export type GoalType = "lose" | "maintain" | "gain";
+/** habits / track: no calorie change, the goal is awareness and routine. */
+export type GoalType = "lose" | "maintain" | "gain" | "habits" | "track";
+export type MealPattern = "three_meals" | "meals_and_snacks" | "small_frequent" | "flexible";
 export type ActivityLevel =
   | "sedentary"
   | "light"
@@ -26,6 +28,18 @@ export type Profile = {
   hevy_api_key: string | null;
   hevy_last_sync: string | null;
   ingest_token: string;
+  // Onboarding (migration 0005; absent until it runs, hence optional).
+  onboarding_completed?: boolean;
+  onboarding_completed_at?: string | null;
+  profile_setup_version?: number;
+  onboarding_step?: number;
+  onboarding_draft?: unknown;
+  diet_preferences?: string[];
+  allergies?: string[];
+  avoided_foods?: string | null;
+  meals_per_day?: number | null;
+  meal_pattern?: MealPattern | null;
+  liked_foods?: string | null;
 };
 
 export type Nutrients = {

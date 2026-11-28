@@ -5,6 +5,7 @@ import { NavProgress } from "@/components/nav-progress";
 import { PendingEntriesProvider } from "@/components/pending-entries";
 import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { ToastProvider } from "@/components/toast";
+import { WelcomeToast } from "@/components/welcome-toast";
 
 /**
  * App shell: the frame is pinned to the visible viewport and only the content
@@ -20,6 +21,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <NavProgress />
       </Suspense>
       <RefreshOnFocus />
+      <WelcomeToast />
       <AppShell
         nav={
           <Suspense fallback={<BottomNavShell />}>

@@ -29,7 +29,7 @@ export function ProfileForm({ profile, today }: { profile: Profile; today: strin
       goal_type: (v("goal_type") || null) as GoalType | null,
     });
     if (!s) {
-      setHint("כדי לחשב צריך מין, תאריך לידה, גובה ומשקל");
+      setHint("כדי לחשב צריך תאריך לידה, גובה ומשקל");
       return;
     }
     const values = {
