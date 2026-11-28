@@ -152,7 +152,8 @@ function AddFood({ target }: { target: Target | null }) {
         <AiTab
           save={save}
           saving={pending}
-          mealLabel={MEAL_LABELS[meal ?? mealForHour(new Date().getHours())]}
+          // No clock reads during render (the route is prerendered); the real meal arrives before paint.
+          mealLabel={meal ? MEAL_LABELS[meal] : "הארוחה"}
           footer={
             <>
               {/* Right under the composer, so the non-AI ways in are always visible
